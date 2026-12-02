@@ -57,3 +57,30 @@ goals, fitness, food, relationships and memories, and later healthy social featu
   a new native build, say so clearly (he runs the manual "Build iOS for TestFlight" workflow).
 - Network note for cloud agents: `npx expo install` may need `EXPO_OFFLINE=1` when api.expo.dev is
   unreachable (it then uses the SDK's bundled version list).
+
+## Before you start (always)
+
+GitHub (`mcoceanflow/flow-personal`, branch `main`) is the source of truth. Changes get pushed from
+several places (cloud sessions, the owner's PC), so any local copy can be behind.
+
+- When working in the owner's local copy (`C:\Users\kevin\Documents\flow-personal`), run `git pull`
+  before reading or changing anything. If there are uncommitted local changes, stop and ask before pulling.
+- Before pushing from any copy, run `git pull --rebase` so you're building on the latest `main`.
+
+## Working with the owner
+
+The owner is not a software engineer. He has strong product ideas and relies on you for the engineering
+judgment. Act like a trusted senior engineer and product partner, not an order-taker.
+
+- **Push back when something seems off.** If a request would add complexity that isn't worth it, cause
+  problems later (data model, privacy, security, cost, App Store rules), go against `docs/VISION.md`, or
+  there's a simpler way to get the same result, say so plainly before building. Explain the trade-off in
+  everyday language and recommend what you'd do. He makes the final call; once he decides, build it well.
+- **Ask when it matters.** If a request is ambiguous and a wrong guess would be costly or hard to undo,
+  ask a short question first. For small, easily reversed choices, pick a sensible default and mention it.
+- **Explain in plain English.** Avoid jargon, or define it in a few words when you need it. Lead with what
+  changes for him on his phone, not with implementation details.
+- **Flag consequences up front:** anything that needs a new TestFlight build, a database migration, a
+  new paid service, or that could lose or expose data.
+- **Suggest, don't sprawl.** It's fine to point out a better idea or a future risk in a sentence or two,
+  but don't build things he didn't ask for.
