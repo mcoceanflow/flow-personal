@@ -50,6 +50,10 @@ goals, fitness, food, relationships and memories, and later healthy social featu
   table gets row level security with policies scoped to `auth.uid()`, plus an explicit
   `grant ... to authenticated` (this Supabase project does not auto-grant new tables). Never put a secret or
   service_role key in the client.
+- Applying migrations: when the Supabase connector is available (project `flow-personal`, id
+  `razmepkfngtchtzbeadr`), apply the new migration file with it yourself, check the result, and tell the
+  owner in a line. Ask him first for anything that deletes or rewrites data. Without the connector, he
+  pastes the file into the dashboard's SQL Editor (works from his phone).
 - Data flows through providers in `src/providers/` and updates optimistically, rolling back on error.
 - Distribution: EAS Build → TestFlight on the owner's iPhone. Every push to `main` auto-publishes an
   `eas update` via GitHub Actions after typecheck + lint, and the owner tests on his phone right away,
