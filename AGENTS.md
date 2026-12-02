@@ -59,6 +59,10 @@ goals, fitness, food, relationships and memories, and later healthy social featu
   `eas update` via GitHub Actions after typecheck + lint, and the owner tests on his phone right away,
   so keep `main` working. Put multi-step features on a branch and merge when done. When a change needs
   a new native build, say so clearly (he runs the manual "Build iOS for TestFlight" workflow).
+- Versions: bump `APP_VERSION` in `src/lib/version.ts` with every change pushed to `main` (patch for
+  fixes, minor for a new phase) and tell the owner the new number; he checks it in Settings to confirm
+  the update arrived. Never change `version` in `app.json` except alongside a new TestFlight build: the
+  update runtime is tied to it, so changing it alone stops updates reaching his phone.
 - Network note for cloud agents: `npx expo install` may need `EXPO_OFFLINE=1` when api.expo.dev is
   unreachable (it then uses the SDK's bundled version list).
 

@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { ROLLOVER_HOURS, useSettings } from '@/providers/SettingsProvider';
+import { APP_VERSION } from '@/lib/version';
 import { radius, spacing, useTheme } from '@/theme';
 
 function hourLabel(h: number): string {
@@ -73,9 +74,12 @@ export default function Settings() {
         <Text style={{ color: theme.danger, fontSize: 16 }}>Sign out</Text>
       </Pressable>
 
-      <Text style={[styles.version, { color: theme.textMuted }]}>
-        Flow {Constants.expoConfig?.version ?? ''}
-      </Text>
+      <View style={styles.versionBlock}>
+        <Text style={[styles.version, { color: theme.text }]}>Flow {APP_VERSION}</Text>
+        <Text style={[styles.build, { color: theme.textMuted }]}>
+          Installed build {Constants.expoConfig?.version ?? '?'}
+        </Text>
+      </View>
     </ScrollView>
   );
 }
@@ -99,5 +103,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   label: { fontSize: 13 },
-  version: { textAlign: 'center', marginTop: spacing.lg, fontSize: 13 },
+  versionBlock: { alignItems: 'center', marginTop: spacing.lg, gap: 2 },
+  version: { fontSize: 15, fontWeight: '600' },
+  build: { fontSize: 12 },
 });
