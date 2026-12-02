@@ -26,90 +26,10 @@ import {
   useReorderPress,
 } from '@/components/Reorder';
 import { positionOf, type Task } from '@/lib/types';
-import { dayFromToday, dayOf, formatDay, fromDayString, today } from '@/lib/dates';
+import { buildDay, type Entry, type Section } from '@/lib/dayView';
+import type { ReorderItem } from '@/components/Reorder';
+import { dayFromToday, formatDay, fromDayString, today } from '@/lib/dates';
 import { spacing, useTheme } from '@/theme';
-
-type Section = {
-  key: string;
-  title: string;
-  data: Task[];
-  /** Open tasks can be pressed-and-held to reorder; the Done list is ordered by time. */
-  reorderable: boolean;
-  /** Message shown when the section is empty (only sections with one are kept when empty). */
-  empty?: string;
-};
-
-const byPosition = (a: Task, b: Task) => positionOf(a) - positionOf(b);
-const byDueThenPosition = (a: Task, b: Task) =>
-  (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999') || byPosition(a, b);
-/** Done list: most recently finished at the top. */
-const byCompletion = (a: Task, b: Task) => b.completed_at!.localeCompare(a.completed_at!);
-
-/**
- * Builds the list for the one day being viewed (never several days at once).
- * - Today: today's tasks (anything overdue rolls forward to the top, marked in orange),
- *   then undated Someday tasks, then what got done today.
- * - Flow mode: just today's unfinished tasks.
- * - An earlier day: what was still open by then, plus what got done that day.
- * - A later day: what's due that day.
- */
-function groupTasks(tasks: Task[], day: string, flow: boolean): Section[] {
-  const t = today();
-  const open = tasks.filter((task) => !task.completed_at);
-  const done = tasks
-    .filter((task) => task.completed_at && dayOf(task.completed_at) === day)
-    .sort(byCompletion);
-  const doneSection: Section = { key: 'done', title: 'Done', data: done, reorderable: false };
-
-  let sections: Section[];
-  if (flow || day === t) {
-    sections = [
-      {
-        key: 'day',
-        title: '',
-        data: open.filter((x) => x.due_date !== null && x.due_date <= t).sort(byDueThenPosition),
-        reorderable: true,
-        empty: flow ? 'All done for today. 🌿' : undefined, // otherwise the message depends on the done count
-      },
-    ];
-    if (!flow) {
-      sections.push(
-        {
-          key: 'someday',
-          title: 'Someday',
-          data: open.filter((x) => !x.due_date).sort(byPosition),
-          reorderable: true,
-        },
-        doneSection,
-      );
-    }
-  } else if (day < t) {
-    sections = [
-      {
-        key: 'day',
-        title: '',
-        data: open.filter((x) => x.due_date !== null && x.due_date <= day).sort(byDueThenPosition),
-        reorderable: true,
-        empty: 'Nothing was left open on this day.',
-      },
-      doneSection,
-    ];
-  } else {
-    sections = [
-      {
-        key: 'day',
-        title: '',
-        data: open.filter((x) => x.due_date === day).sort(byPosition),
-        reorderable: true,
-        empty: 'Nothing planned for this day yet.',
-      },
-      doneSection,
-    ];
-  }
-
-  // Keep the day's own list even when empty (for its calm message); hide other empty sections.
-  return sections.filter((s) => s.data.length > 0 || s.key === 'day');
-}
 
 /** Header: the date is the title ("Wed, Dec 2"), with "Today" / "Yesterday" / "Tomorrow" under it. */
 function dayTitle(day: string): { title: string; subtitle: string } {
@@ -136,15 +56,16 @@ function tap() {
 export default function Home() {
   const { moveTask } = useTasks();
 
-  // Drag finished: place the task halfway between its new neighbours (same due date only).
+  // Drag finished: place the task halfway between its new neighbours (same date only).
   const onMove = useCallback(
-    (items: Task[], from: number, to: number) => {
+    (rows: ReorderItem[], from: number, to: number) => {
+      const items = rows as Entry[];
       const moved = items[from];
       const rest = items.filter((_, i) => i !== from);
       rest.splice(to, 0, moved);
-      const sameDay = (x: Task | undefined) => (x && x.due_date === moved.due_date ? x : undefined);
-      const before = sameDay(rest[to - 1]);
-      const after = sameDay(rest[to + 1]);
+      const sameGroup = (x: Entry | undefined) => (x && x.group === moved.group ? x.task : undefined);
+      const before = sameGroup(rest[to - 1]);
+      const after = sameGroup(rest[to + 1]);
       let position: number;
       if (before && after) position = (positionOf(before) + positionOf(after)) / 2;
       else if (before) position = positionOf(before) + 1;
@@ -164,7 +85,8 @@ export default function Home() {
 
 function DayScreen() {
   const theme = useTheme();
-  const { tasks, loading, error, refresh, addTask, toggleTask, deleteTask } = useTasks();
+  const { tasks, completions, loading, error, refresh, addTask, toggleTask, setRecurringDone, deleteTask } =
+    useTasks();
   const dragging = useIsDragging();
   // Re-render when the day rollover setting changes, since it decides which day is "today".
   const { dayRolloverHour } = useSettings().settings;
@@ -176,11 +98,26 @@ function DayScreen() {
   const day = flow ? today() : dayFromToday(offset);
   const isToday = day === today();
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- rollover changes which completions count for `day`
-  const sections = useMemo(() => groupTasks(tasks, day, flow), [tasks, day, flow, dayRolloverHour]);
+  // The rollover changes which completions count for `day`, so it's a dependency too.
+  const sections = useMemo(
+    () => buildDay(tasks, completions, day, flow),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tasks, completions, day, flow, dayRolloverHour],
+  );
   const doneCount = useMemo(() => sections.find((s) => s.key === 'done')?.data.length ?? 0, [sections]);
 
-  const onToggle = useCallback((task: Task) => toggleTask(task, day), [toggleTask, day]);
+  // Repeating tasks are ticked off for the day being viewed; one-off tasks complete outright.
+  const doneIds = useMemo(
+    () => new Set(sections.flatMap((s) => s.data.filter((e) => e.done).map((e) => e.id))),
+    [sections],
+  );
+  const onToggle = useCallback(
+    (task: Task) => {
+      if (task.recurrence) setRecurringDone(task, day, !doneIds.has(task.id));
+      else toggleTask(task, day);
+    },
+    [toggleTask, setRecurringDone, day, doneIds],
+  );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -304,16 +241,21 @@ function DayScreen() {
             renderItem={({ item, index, section }) =>
               section.reorderable ? (
                 <ReorderableTask
-                  task={item}
+                  entry={item}
                   index={index}
                   section={section}
                   onToggle={onToggle}
                   onDelete={deleteTask}
-                  viewDay={day}
                 />
               ) : (
-                <SwipeToDelete label={item.title} onDelete={() => deleteTask(item.id)}>
-                  <TaskRow task={item} onToggle={onToggle} viewDay={day} />
+                <SwipeToDelete label={item.task.title} onDelete={() => deleteTask(item.id)}>
+                  <TaskRow
+                    task={item.task}
+                    done={item.done}
+                    meta={item.meta}
+                    metaTone={item.metaTone}
+                    onToggle={onToggle}
+                  />
                 </SwipeToDelete>
               )
             }
@@ -328,23 +270,24 @@ function DayScreen() {
 }
 
 type ReorderableTaskProps = {
-  task: Task;
+  entry: Entry;
   index: number;
   section: Section;
   onToggle: (task: Task) => void;
   onDelete: (id: string) => void;
-  viewDay: string;
 };
 
-function ReorderableTask({ task, index, section, onToggle, onDelete, viewDay }: ReorderableTaskProps) {
-  const press = useReorderPress(task.id, section.key, index, section.data);
+function ReorderableTask({ entry, index, section, onToggle, onDelete }: ReorderableTaskProps) {
+  const press = useReorderPress(entry.id, section.key, index, section.data);
   return (
-    <ReorderRow id={task.id} sectionKey={section.key} index={index}>
-      <SwipeToDelete label={task.title} onDelete={() => onDelete(task.id)}>
+    <ReorderRow id={entry.id} sectionKey={section.key} index={index}>
+      <SwipeToDelete label={entry.task.title} onDelete={() => onDelete(entry.id)}>
         <TaskRow
-          task={task}
+          task={entry.task}
+          done={entry.done}
+          meta={entry.meta}
+          metaTone={entry.metaTone}
           onToggle={onToggle}
-          viewDay={viewDay}
           onLongPress={press.onLongPress}
           onPressOut={press.onPressOut}
         />

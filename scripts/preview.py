@@ -20,12 +20,13 @@ now = datetime.datetime.now(tz)
 d = lambda n: (now + datetime.timedelta(days=n)).strftime('%Y-%m-%d')
 iso = lambda n, h: (now.replace(hour=h, minute=5) + datetime.timedelta(days=n)).astimezone(datetime.timezone.utc).isoformat()
 uid = '00000000-0000-0000-0000-000000000001'
-def task(i, title, due, done=None, notes=None):
+def task(i, title, due, done=None, notes=None, recurrence=None):
     return dict(id=f'00000000-0000-0000-0000-0000000000{i:02d}', user_id=uid, title=title, notes=notes,
-                due_date=due, completed_at=done, position=i, created_at=iso(-3, 9), updated_at=iso(-3, 9))
+                due_date=due, completed_at=done, position=i, recurrence=recurrence,
+                created_at=iso(-3, 9), updated_at=iso(-3, 9))
 tasks = [
     task(1, 'Call the dentist', d(-1)),
-    task(2, 'Practice guitar', d(0), notes='Pentatonic scales, Equinox'),
+    task(2, 'Practice guitar', d(-30), notes='Pentatonic scales, Equinox', recurrence={'kind': 'per_week', 'times': 5}),
     task(3, 'Grocery run', d(0)),
     task(4, 'Reply to Sam', d(0)),
     task(5, 'Stretch for 10 minutes', d(0)),
@@ -34,6 +35,13 @@ tasks = [
     task(8, 'Plan weekend trip', None),
     task(9, 'Pay rent', d(1)),
     task(10, 'Water plants', d(-1), done=iso(-1, 18)),
+    task(11, 'Take out the trash', d(-7), recurrence={'kind': 'weekly', 'every': 1}),
+    task(12, 'Exercise', d(-30), recurrence={'kind': 'per_week', 'times': 3}),
+]
+# Ticks of repeating tasks (yesterday) - only within this week if today isn't Monday.
+completions = [
+    dict(id='c1', user_id=uid, task_id=tasks[1]['id'], day=d(-1), completed_at=iso(-1, 19)),
+    dict(id='c2', user_id=uid, task_id=tasks[11]['id'], day=d(-1), completed_at=iso(-1, 7)),
 ]
 session = dict(access_token='x', refresh_token='y', token_type='bearer', expires_in=3600,
                expires_at=int(now.timestamp()) + 86400,
@@ -44,7 +52,10 @@ with sync_playwright() as p:
     ctx = b.new_context(viewport={'width': 393, 'height': 852}, device_scale_factor=2,
                         timezone_id='America/Los_Angeles', color_scheme='light')
     ctx.add_init_script(f"localStorage.setItem('sb-demo-auth-token', {json.dumps(json.dumps(session))})")
-    ctx.route('**/demo.supabase.co/rest/v1/**', lambda r: r.fulfill(status=200, json=tasks if r.request.method == 'GET' else [], headers={'access-control-allow-origin': '*'}))
+    def rest(r):
+        rows = (completions if 'task_completions' in r.request.url else tasks) if r.request.method == 'GET' else []
+        r.fulfill(status=200, json=rows, headers={'access-control-allow-origin': '*'})
+    ctx.route('**/demo.supabase.co/rest/v1/**', rest)
     ctx.route('**/demo.supabase.co/auth/v1/**', lambda r: r.fulfill(status=200, json=session['user']))
     page = ctx.new_page()
     errors = []
@@ -52,6 +63,11 @@ with sync_playwright() as p:
     page.goto('http://127.0.0.1:8765/')
     page.wait_for_timeout(2500)
     page.screenshot(path=f'{out}/1-today.png')
+
+    # Open a repeating task to show the Repeat setting, then come back.
+    page.get_by_text('Exercise', exact=True).click(); page.wait_for_timeout(800)
+    page.screenshot(path=f'{out}/1b-repeat-setting.png')
+    page.go_back(); page.wait_for_timeout(800)
 
     # Long-press "Reply to Sam" and drag it to the top.
     box = page.get_by_text('Reply to Sam').bounding_box()

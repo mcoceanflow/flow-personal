@@ -20,8 +20,10 @@ import {
   type ViewProps,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import type { Task } from '@/lib/types';
 import { spacing } from '@/theme';
+
+/** What the list hands in: rows only move among neighbours with the same `group` (date). */
+export type ReorderItem = { id: string; group: string | null };
 
 /** Space between rows (the list's ItemSeparator). */
 const GAP = spacing.sm;
@@ -43,7 +45,7 @@ type Ghost = { top: number; left: number; width: number; content: ReactNode };
 type RowEntry = { view: ViewInstance | null; content: ReactNode };
 
 type Api = {
-  start: (id: string, sectionKey: string, index: number, items: Task[]) => void;
+  start: (id: string, sectionKey: string, index: number, items: ReorderItem[]) => void;
   isDragging: (id: string) => boolean;
   grant: () => void;
   move: (dy: number) => void;
@@ -74,7 +76,7 @@ function haptic(kind: 'lift' | 'step' | 'drop') {
 
 type ProviderProps = PropsWithChildren<{
   /** Called once on release, when the task actually moved. */
-  onMove: (items: Task[], from: number, to: number) => void;
+  onMove: (items: ReorderItem[], from: number, to: number) => void;
 }>;
 
 /**
@@ -94,7 +96,7 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
   const [dy] = useState(() => new Animated.Value(0));
   const rootRef = useRef<ViewInstance>(null);
   const dragRef = useRef<Drag | null>(null);
-  const itemsRef = useRef<Task[]>([]);
+  const itemsRef = useRef<ReorderItem[]>([]);
   const rows = useRef(new Map<string, RowEntry>());
   const heights = useRef(new Map<string, number>());
   const granted = useRef(false);
@@ -124,12 +126,12 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
     return {
       start(id, sectionKey, index, items) {
         if (dragRef.current) return;
-        // Only reorder among tasks with the same due date, since lists are grouped by date.
-        const due = items[index].due_date;
+        // Only reorder among rows with the same date, since lists are ordered by date.
+        const group = items[index].group;
         let lo = index;
         let hi = index;
-        while (lo > 0 && items[lo - 1].due_date === due) lo--;
-        while (hi < items.length - 1 && items[hi + 1].due_date === due) hi++;
+        while (lo > 0 && items[lo - 1].group === group) lo--;
+        while (hi < items.length - 1 && items[hi + 1].group === group) hi++;
         if (lo === hi) return; // nothing to swap with
         itemsRef.current = items;
         granted.current = false;
@@ -241,7 +243,7 @@ export function useIsDragging(): boolean {
 }
 
 /** Hooks for the row's own long press (start) and press-out (cancel if it never moved). */
-export function useReorderPress(id: string, sectionKey: string, index: number, items: Task[]) {
+export function useReorderPress(id: string, sectionKey: string, index: number, items: ReorderItem[]) {
   const { api } = useReorder();
   return {
     onLongPress: () => api.start(id, sectionKey, index, items),

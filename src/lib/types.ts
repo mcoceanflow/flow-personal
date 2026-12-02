@@ -1,3 +1,5 @@
+import type { Recurrence } from './recurrence';
+
 export type Task = {
   id: string;
   user_id: string;
@@ -11,11 +13,24 @@ export type Task = {
    * migration hasn't been run yet; use `positionOf()` rather than reading it directly.
    */
   position?: number | null;
+  /** How the task repeats; null/missing = a one-off task. See lib/recurrence.ts. */
+  recurrence?: Recurrence | null;
   created_at: string;
   updated_at: string;
 };
 
-export type TaskPatch = Partial<Pick<Task, 'title' | 'notes' | 'due_date' | 'completed_at' | 'position'>>;
+export type TaskPatch = Partial<
+  Pick<Task, 'title' | 'notes' | 'due_date' | 'completed_at' | 'position' | 'recurrence'>
+>;
+
+/** One tick of a repeating task, counted toward `day`. */
+export type Completion = {
+  id: string;
+  user_id: string;
+  task_id: string;
+  day: string;
+  completed_at: string;
+};
 
 /** A task's place in manual order. Falls back to creation time (same scale as the DB default). */
 export function positionOf(task: Task): number {

@@ -3,13 +3,15 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, Vi
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useTasks } from '@/providers/TasksProvider';
 import { DueDatePicker } from '@/components/DueDatePicker';
-import { formatDay } from '@/lib/dates';
+import { RepeatPicker } from '@/components/RepeatPicker';
+import { formatDay, today } from '@/lib/dates';
+import { describeRecurrence, type Recurrence } from '@/lib/recurrence';
 import { radius, spacing, useTheme } from '@/theme';
 
 export default function TaskDetail() {
   const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tasks, updateTask, toggleTask, deleteTask } = useTasks();
+  const { tasks, completions, updateTask, toggleTask, setRecurringDone, deleteTask } = useTasks();
   const task = tasks.find((t) => t.id === id);
 
   const [title, setTitle] = useState(task?.title ?? '');
@@ -40,7 +42,20 @@ export default function TaskDetail() {
     );
   }
 
-  const done = Boolean(task.completed_at);
+  const repeating = Boolean(task.recurrence);
+  // For repeating tasks the button ticks off today's occurrence.
+  const done = repeating
+    ? completions.some((c) => c.task_id === task.id && c.day === today())
+    : Boolean(task.completed_at);
+  const toggle = () => (repeating ? setRecurringDone(task, today(), !done) : toggleTask(task));
+
+  const setRepeat = (next: Recurrence | null) => {
+    // A repeating task needs a start date; use today if it has none.
+    const patch: { recurrence: Recurrence | null; due_date?: string; completed_at?: null } = { recurrence: next };
+    if (next && !task.due_date) patch.due_date = today();
+    if (next && task.completed_at) patch.completed_at = null;
+    updateTask(task.id, patch);
+  };
 
   const confirmDelete = () => {
     const doDelete = () => {
@@ -52,7 +67,8 @@ export default function TaskDetail() {
       doDelete();
       return;
     }
-    Alert.alert('Delete task?', `"${task.title}" will be removed.`, [
+    const what = repeating ? `"${task.title}" and its history will be removed.` : `"${task.title}" will be removed.`;
+    Alert.alert('Delete task?', what, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: doDelete },
     ]);
@@ -98,7 +114,7 @@ export default function TaskDetail() {
 
       <View style={styles.section}>
         <Text style={[styles.label, { color: theme.textMuted }]}>
-          Due · {task.due_date ? formatDay(task.due_date) : 'Someday'}
+          {repeating ? 'Starts' : 'Due'} · {task.due_date ? formatDay(task.due_date) : 'Someday'}
         </Text>
         <DueDatePicker
           value={task.due_date}
@@ -107,12 +123,25 @@ export default function TaskDetail() {
         />
       </View>
 
+      <View style={styles.section}>
+        <Text style={[styles.label, { color: theme.textMuted }]}>
+          Repeat{task.recurrence ? ` · ${describeRecurrence(task.recurrence, task.due_date)}` : ''}
+        </Text>
+        <RepeatPicker value={task.recurrence} onChange={setRepeat} />
+      </View>
+
       <Pressable
-        onPress={() => toggleTask(task)}
+        onPress={toggle}
         style={[styles.button, { backgroundColor: done ? theme.surface : theme.accent, borderColor: theme.accent }]}
       >
         <Text style={{ color: done ? theme.accent : theme.accentText, fontWeight: '600', fontSize: 16 }}>
-          {done ? 'Mark as not done' : 'Mark as done'}
+          {repeating
+            ? done
+              ? 'Not done today'
+              : 'Mark done for today'
+            : done
+              ? 'Mark as not done'
+              : 'Mark as done'}
         </Text>
       </Pressable>
 

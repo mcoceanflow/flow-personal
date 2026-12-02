@@ -10,12 +10,14 @@ import {
 } from 'react';
 import { AppState } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import type { Task, TaskPatch } from '@/lib/types';
+import type { Completion, Task, TaskPatch } from '@/lib/types';
 import { backdatedCompletion, today } from '@/lib/dates';
 import { useAuth } from './AuthProvider';
 
 type TasksState = {
   tasks: Task[];
+  /** Ticks of repeating tasks (one per task per day). */
+  completions: Completion[];
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
@@ -26,6 +28,8 @@ type TasksState = {
   /** Set a task's manual sort position (drag to reorder). */
   moveTask: (id: string, position: number) => Promise<void>;
   deleteTask: (id: string) => Promise<void>;
+  /** Tick a repeating task off for `day` (or untick it). */
+  setRecurringDone: (task: Task, day: string, done: boolean) => Promise<void>;
 };
 
 const TasksContext = createContext<TasksState | null>(null);
@@ -39,6 +43,11 @@ export function TasksProvider({ children }: PropsWithChildren) {
   const { session } = useAuth();
   const userId = session?.user.id;
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [completions, setCompletions] = useState<Completion[]>([]);
+  const completionsRef = useRef<Completion[]>(completions);
+  useEffect(() => {
+    completionsRef.current = completions;
+  }, [completions]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const tasksRef = useRef<Task[]>(tasks);
@@ -47,19 +56,27 @@ export function TasksProvider({ children }: PropsWithChildren) {
   }, [tasks]);
 
   const fetchTasks = useCallback(async () => {
-    const { data, error: err } = await supabase
-      .from('tasks')
-      .select('*')
-      .order('created_at', { ascending: true });
-    return { data: (data ?? []) as Task[], error: err?.message ?? null };
+    const [tasksRes, completionsRes] = await Promise.all([
+      supabase.from('tasks').select('*').order('created_at', { ascending: true }),
+      supabase.from('task_completions').select('*').order('day', { ascending: true }),
+    ]);
+    return {
+      data: (tasksRes.data ?? []) as Task[],
+      completions: (completionsRes.data ?? []) as Completion[],
+      // Missing completions (e.g. before migration 0004) shouldn't hide the task list.
+      completionsOk: !completionsRes.error,
+      error: tasksRes.error?.message ?? null,
+    };
   }, []);
 
-  const applyResult = useCallback((result: { data: Task[]; error: string | null }) => {
+  type FetchResult = Awaited<ReturnType<typeof fetchTasks>>;
+  const applyResult = useCallback((result: FetchResult) => {
     if (result.error) {
       setError(result.error);
     } else {
       setError(null);
       setTasks(result.data);
+      if (result.completionsOk) setCompletions(result.completions);
     }
     setLoading(false);
   }, []);
@@ -162,15 +179,69 @@ export function TasksProvider({ children }: PropsWithChildren) {
   const deleteTask = useCallback(
     (id: string) =>
       withRollback(
-        (prev) => prev.filter((t) => t.id !== id),
+        (prev) => {
+          setCompletions((cs) => cs.filter((c) => c.task_id !== id));
+          return prev.filter((t) => t.id !== id);
+        },
         () => supabase.from('tasks').delete().eq('id', id),
       ),
     [withRollback],
   );
 
+  const setRecurringDone = useCallback(
+    async (task: Task, day: string, done: boolean) => {
+      if (!userId) return;
+      const snapshot = completionsRef.current;
+      const fail = (message: string) => {
+        setCompletions(snapshot);
+        setError(message);
+      };
+      if (done) {
+        if (snapshot.some((c) => c.task_id === task.id && c.day === day)) return;
+        const completedAt = day < today() ? backdatedCompletion(day) : new Date().toISOString();
+        const draft: Completion = {
+          id: `temp-${Date.now()}`,
+          user_id: userId,
+          task_id: task.id,
+          day,
+          completed_at: completedAt,
+        };
+        setCompletions([...snapshot, draft]);
+        const { data, error: err } = await supabase
+          .from('task_completions')
+          .insert({ task_id: task.id, day, completed_at: completedAt })
+          .select()
+          .single();
+        if (err) fail(err.message);
+        else setCompletions((prev) => prev.map((c) => (c.id === draft.id ? (data as Completion) : c)));
+      } else {
+        setCompletions(snapshot.filter((c) => !(c.task_id === task.id && c.day === day)));
+        const { error: err } = await supabase
+          .from('task_completions')
+          .delete()
+          .eq('task_id', task.id)
+          .eq('day', day);
+        if (err) fail(err.message);
+      }
+    },
+    [userId],
+  );
+
   const value = useMemo(
-    () => ({ tasks, loading, error, refresh, addTask, updateTask, toggleTask, moveTask, deleteTask }),
-    [tasks, loading, error, refresh, addTask, updateTask, toggleTask, moveTask, deleteTask],
+    () => ({
+      tasks,
+      completions,
+      loading,
+      error,
+      refresh,
+      addTask,
+      updateTask,
+      toggleTask,
+      moveTask,
+      deleteTask,
+      setRecurringDone,
+    }),
+    [tasks, completions, loading, error, refresh, addTask, updateTask, toggleTask, moveTask, deleteTask, setRecurringDone],
   );
 
   return <TasksContext.Provider value={value}>{children}</TasksContext.Provider>;
