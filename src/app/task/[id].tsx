@@ -4,6 +4,8 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useTasks } from '@/providers/TasksProvider';
 import { DueDatePicker } from '@/components/DueDatePicker';
 import { RepeatPicker } from '@/components/RepeatPicker';
+import { StepsEditor } from '@/components/StepsEditor';
+import { positionOf, type Task } from '@/lib/types';
 import { formatDay, today } from '@/lib/dates';
 import { describeRecurrence, type Recurrence } from '@/lib/recurrence';
 import { radius, spacing, useTheme } from '@/theme';
@@ -11,7 +13,17 @@ import { radius, spacing, useTheme } from '@/theme';
 export default function TaskDetail() {
   const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tasks, completions, updateTask, toggleTask, setRecurringDone, deleteTask } = useTasks();
+  const {
+    tasks,
+    addTask,
+    updateTask,
+    toggleTask,
+    setRecurringDone,
+    isDoneOn,
+    toggleSubtask,
+    setParentDone,
+    deleteTask,
+  } = useTasks();
   const task = tasks.find((t) => t.id === id);
 
   const [title, setTitle] = useState(task?.title ?? '');
@@ -42,16 +54,28 @@ export default function TaskDetail() {
     );
   }
 
+  const parent = task.parent_id ? tasks.find((t) => t.id === task.parent_id) : undefined;
+  const isStep = Boolean(task.parent_id);
+  const steps = tasks
+    .filter((t) => t.parent_id === task.id)
+    .sort((a, b) => positionOf(a) - positionOf(b))
+    .map((t) => ({ task: t, done: isDoneOn(t, today()) }));
   const repeating = Boolean(task.recurrence);
-  // For repeating tasks the button ticks off today's occurrence.
-  const done = repeating
-    ? completions.some((c) => c.task_id === task.id && c.day === today())
-    : Boolean(task.completed_at);
-  const toggle = () => (repeating ? setRecurringDone(task, today(), !done) : toggleTask(task));
+  // Repeating tasks (and steps of them) are ticked off for today.
+  const done = isDoneOn(task, today());
+  const toggle = () => {
+    if (isStep) toggleSubtask(task, today());
+    else if (steps.length) setParentDone(task, today(), !done);
+    else if (repeating) setRecurringDone(task, today(), !done);
+    else toggleTask(task);
+  };
+  const removeStep = (step: Task) => deleteTask(step.id);
 
   const setRepeat = (next: Recurrence | null) => {
     // A repeating task needs a start date; use today if it has none.
-    const patch: { recurrence: Recurrence | null; due_date?: string; completed_at?: null } = { recurrence: next };
+    const patch: { recurrence: Recurrence | null; due_date?: string; completed_at?: null } = {
+      recurrence: next,
+    };
     if (next && !task.due_date) patch.due_date = today();
     if (next && task.completed_at) patch.completed_at = null;
     updateTask(task.id, patch);
@@ -67,14 +91,19 @@ export default function TaskDetail() {
       doDelete();
       return;
     }
-    const what = repeating ? `"${task.title}" and its history will be removed.` : `"${task.title}" will be removed.`;
+    const what = repeating
+      ? `"${task.title}" and its history will be removed.`
+      : `"${task.title}" will be removed.`;
     Alert.alert('Delete task?', what, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: doDelete },
     ]);
   };
 
-  const fieldStyle = [styles.field, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.text }];
+  const fieldStyle = [
+    styles.field,
+    { backgroundColor: theme.surface, borderColor: theme.border, color: theme.text },
+  ];
 
   return (
     <ScrollView
@@ -112,27 +141,54 @@ export default function TaskDetail() {
         style={[fieldStyle, styles.notesField]}
       />
 
-      <View style={styles.section}>
-        <Text style={[styles.label, { color: theme.textMuted }]}>
-          {repeating ? 'Starts' : 'Due'} · {task.due_date ? formatDay(task.due_date) : 'Someday'}
-        </Text>
-        <DueDatePicker
-          value={task.due_date}
-          onChange={(day) => updateTask(task.id, { due_date: day })}
-          showCalendar
-        />
-      </View>
+      {isStep ? (
+        <Pressable
+          onPress={() => parent && router.replace({ pathname: '/task/[id]', params: { id: parent.id } })}
+          style={styles.section}
+        >
+          <Text style={[styles.label, { color: theme.textMuted }]}>Step of</Text>
+          <Text style={{ color: theme.accent, fontSize: 16 }}>{parent?.title ?? 'another task'}</Text>
+        </Pressable>
+      ) : (
+        <>
+          <View style={styles.section}>
+            <Text style={[styles.label, { color: theme.textMuted }]}>
+              Steps{steps.length ? ` · ${steps.filter((s) => s.done).length} of ${steps.length} done` : ''}
+            </Text>
+            <StepsEditor
+              steps={steps}
+              onToggle={(step) => toggleSubtask(step, today())}
+              onAdd={(title) => addTask(title, null, task.id)}
+              onRemove={removeStep}
+            />
+          </View>
+          <View style={styles.section}>
+            <Text style={[styles.label, { color: theme.textMuted }]}>
+              {repeating ? 'Starts' : 'Due'} · {task.due_date ? formatDay(task.due_date) : 'Someday'}
+            </Text>
+            <DueDatePicker
+              value={task.due_date}
+              onChange={(day) => updateTask(task.id, { due_date: day })}
+              showCalendar
+            />
+          </View>
 
-      <View style={styles.section}>
-        <Text style={[styles.label, { color: theme.textMuted }]}>
-          Repeat{task.recurrence ? ` · ${describeRecurrence(task.recurrence, task.due_date)}` : ''}
-        </Text>
-        <RepeatPicker value={task.recurrence} onChange={setRepeat} />
-      </View>
+          <View style={styles.section}>
+            <Text style={[styles.label, { color: theme.textMuted }]}>
+              Repeat{task.recurrence ? ` · ${describeRecurrence(task.recurrence, task.due_date)}` : ''}
+            </Text>
+            <RepeatPicker value={task.recurrence} onChange={setRepeat} />
+          </View>
+
+        </>
+      )}
 
       <Pressable
         onPress={toggle}
-        style={[styles.button, { backgroundColor: done ? theme.surface : theme.accent, borderColor: theme.accent }]}
+        style={[
+          styles.button,
+          { backgroundColor: done ? theme.surface : theme.accent, borderColor: theme.accent },
+        ]}
       >
         <Text style={{ color: done ? theme.accent : theme.accentText, fontWeight: '600', fontSize: 16 }}>
           {repeating

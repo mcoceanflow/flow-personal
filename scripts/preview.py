@@ -20,9 +20,10 @@ now = datetime.datetime.now(tz)
 d = lambda n: (now + datetime.timedelta(days=n)).strftime('%Y-%m-%d')
 iso = lambda n, h: (now.replace(hour=h, minute=5) + datetime.timedelta(days=n)).astimezone(datetime.timezone.utc).isoformat()
 uid = '00000000-0000-0000-0000-000000000001'
-def task(i, title, due, done=None, notes=None, recurrence=None):
+def task(i, title, due, done=None, notes=None, recurrence=None, parent=None):
     return dict(id=f'00000000-0000-0000-0000-0000000000{i:02d}', user_id=uid, title=title, notes=notes,
                 due_date=due, completed_at=done, position=i, recurrence=recurrence,
+                parent_id=f'00000000-0000-0000-0000-0000000000{parent:02d}' if parent else None,
                 created_at=iso(-3, 9), updated_at=iso(-3, 9))
 tasks = [
     task(1, 'Call the dentist', d(-1)),
@@ -37,11 +38,14 @@ tasks = [
     task(10, 'Water plants', d(-1), done=iso(-1, 18)),
     task(11, 'Take out the trash', d(-7), recurrence={'kind': 'weekly', 'every': 1}),
     task(12, 'Exercise', d(-30), recurrence={'kind': 'per_week', 'times': 3}),
+    task(13, 'Pentatonic scales', None, parent=2),
+    task(14, 'Play Equinox', None, parent=2),
 ]
 # Ticks of repeating tasks (yesterday) - only within this week if today isn't Monday.
 completions = [
     dict(id='c1', user_id=uid, task_id=tasks[1]['id'], day=d(-1), completed_at=iso(-1, 19)),
     dict(id='c2', user_id=uid, task_id=tasks[11]['id'], day=d(-1), completed_at=iso(-1, 7)),
+    dict(id='c3', user_id=uid, task_id=tasks[12]['id'], day=d(0), completed_at=iso(0, 9)),  # scales done today
 ]
 session = dict(access_token='x', refresh_token='y', token_type='bearer', expires_in=3600,
                expires_at=int(now.timestamp()) + 86400,
@@ -63,6 +67,14 @@ with sync_playwright() as p:
     page.goto('http://127.0.0.1:8765/')
     page.wait_for_timeout(2500)
     page.screenshot(path=f'{out}/1-today.png')
+
+    # Tap guitar open to show its steps, then open its task screen.
+    page.get_by_text('Practice guitar').click(); page.wait_for_timeout(500)
+    page.screenshot(path=f'{out}/1c-steps-open.png')
+    page.get_by_text('Edit task & steps').click(); page.wait_for_timeout(800)
+    page.screenshot(path=f'{out}/1d-steps-screen.png')
+    page.go_back(); page.wait_for_timeout(800)
+    page.get_by_text('Practice guitar').click(); page.wait_for_timeout(300)  # close it again
 
     # Open a repeating task to show the Repeat setting, then come back.
     page.get_by_text('Exercise', exact=True).click(); page.wait_for_timeout(800)

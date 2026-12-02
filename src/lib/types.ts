@@ -15,6 +15,8 @@ export type Task = {
   position?: number | null;
   /** How the task repeats; null/missing = a one-off task. See lib/recurrence.ts. */
   recurrence?: Recurrence | null;
+  /** Set on subtasks: the task this belongs to (see migration 0006). */
+  parent_id?: string | null;
   created_at: string;
   updated_at: string;
 };

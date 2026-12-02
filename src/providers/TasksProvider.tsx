@@ -21,7 +21,8 @@ type TasksState = {
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
-  addTask: (title: string, dueDate: string | null) => Promise<void>;
+  /** Add a task, or a subtask when `parentId` is given. */
+  addTask: (title: string, dueDate: string | null, parentId?: string) => Promise<void>;
   updateTask: (id: string, patch: TaskPatch) => Promise<void>;
   /** Complete or un-complete. Pass `onDay` (a past day) to count the completion for that day. */
   toggleTask: (task: Task, onDay?: string) => Promise<void>;
@@ -30,6 +31,12 @@ type TasksState = {
   deleteTask: (id: string) => Promise<void>;
   /** Tick a repeating task off for `day` (or untick it). */
   setRecurringDone: (task: Task, day: string, done: boolean) => Promise<void>;
+  /** Whether a task counts as done on `day` (repeating tasks and their subtasks: ticked that day). */
+  isDoneOn: (task: Task, day: string) => boolean;
+  /** Tick a subtask on `day` (or untick it); completes or reopens its parent to match. */
+  toggleSubtask: (sub: Task, day: string) => Promise<void>;
+  /** Tick (or untick) a parent and all of its subtasks on `day`. */
+  setParentDone: (parent: Task, day: string, done: boolean) => Promise<void>;
 };
 
 const TasksContext = createContext<TasksState | null>(null);
@@ -107,21 +114,33 @@ export function TasksProvider({ children }: PropsWithChildren) {
     return () => sub.remove();
   }, [refresh]);
 
+  // Optimistic changes update the refs straight away, so several changes made back to back
+  // (e.g. a subtask and then its parent) each build on the one before. If the server rejects
+  // one, reload from the server rather than undoing changes made since.
+  const commitTasks = useCallback((next: Task[]) => {
+    tasksRef.current = next;
+    setTasks(next);
+  }, []);
+  const commitCompletions = useCallback((next: Completion[]) => {
+    completionsRef.current = next;
+    setCompletions(next);
+  }, []);
+  const reloadAfterError = useRef<() => void>(() => {});
+
   const withRollback = useCallback(
     async (optimistic: (prev: Task[]) => Task[], request: () => PromiseLike<{ error: unknown }>) => {
-      const snapshot = tasksRef.current;
-      setTasks(optimistic(snapshot));
+      commitTasks(optimistic(tasksRef.current));
       const { error: err } = await request();
       if (err) {
-        setTasks(snapshot);
         setError(err instanceof Error ? err.message : String((err as { message?: string }).message ?? err));
+        reloadAfterError.current();
       }
     },
-    [],
+    [commitTasks],
   );
 
   const addTask = useCallback(
-    async (title: string, dueDate: string | null) => {
+    async (title: string, dueDate: string | null, parentId?: string) => {
       if (!userId) return;
       const now = new Date().toISOString();
       const tempId = `temp-${Date.now()}`;
@@ -133,23 +152,24 @@ export function TasksProvider({ children }: PropsWithChildren) {
         due_date: dueDate,
         completed_at: null,
         position: Date.now() / 1000, // matches the DB default: new tasks go to the bottom
+        parent_id: parentId ?? null,
         created_at: now,
         updated_at: now,
       };
-      setTasks((prev) => [...prev, draft]);
+      commitTasks([...tasksRef.current, draft]);
       const { data, error: err } = await supabase
         .from('tasks')
-        .insert({ title, due_date: dueDate })
+        .insert(parentId ? { title, due_date: null, parent_id: parentId } : { title, due_date: dueDate })
         .select()
         .single();
       if (err) {
-        setTasks((prev) => prev.filter((t) => t.id !== tempId));
+        commitTasks(tasksRef.current.filter((t) => t.id !== tempId));
         setError(err.message);
       } else {
-        setTasks((prev) => prev.map((t) => (t.id === tempId ? (data as Task) : t)));
+        commitTasks(tasksRef.current.map((t) => (t.id === tempId ? (data as Task) : t)));
       }
     },
-    [userId],
+    [userId, commitTasks],
   );
 
   const updateTask = useCallback(
@@ -180,24 +200,26 @@ export function TasksProvider({ children }: PropsWithChildren) {
     (id: string) =>
       withRollback(
         (prev) => {
-          setCompletions((cs) => cs.filter((c) => c.task_id !== id));
-          return prev.filter((t) => t.id !== id);
+          // Subtasks go with their parent (the database cascades the same way).
+          const gone = new Set([id, ...prev.filter((t) => t.parent_id === id).map((t) => t.id)]);
+          commitCompletions(completionsRef.current.filter((c) => !gone.has(c.task_id)));
+          return prev.filter((t) => !gone.has(t.id));
         },
         () => supabase.from('tasks').delete().eq('id', id),
       ),
-    [withRollback],
+    [withRollback, commitCompletions],
   );
 
   const setRecurringDone = useCallback(
     async (task: Task, day: string, done: boolean) => {
       if (!userId) return;
-      const snapshot = completionsRef.current;
+      const current = completionsRef.current;
       const fail = (message: string) => {
-        setCompletions(snapshot);
         setError(message);
+        reloadAfterError.current();
       };
       if (done) {
-        if (snapshot.some((c) => c.task_id === task.id && c.day === day)) return;
+        if (current.some((c) => c.task_id === task.id && c.day === day)) return;
         const completedAt = day < today() ? backdatedCompletion(day) : new Date().toISOString();
         const draft: Completion = {
           id: `temp-${Date.now()}`,
@@ -206,16 +228,17 @@ export function TasksProvider({ children }: PropsWithChildren) {
           day,
           completed_at: completedAt,
         };
-        setCompletions([...snapshot, draft]);
+        commitCompletions([...current, draft]);
         const { data, error: err } = await supabase
           .from('task_completions')
           .insert({ task_id: task.id, day, completed_at: completedAt })
           .select()
           .single();
         if (err) fail(err.message);
-        else setCompletions((prev) => prev.map((c) => (c.id === draft.id ? (data as Completion) : c)));
+        else commitCompletions(completionsRef.current.map((c) => (c.id === draft.id ? (data as Completion) : c)));
       } else {
-        setCompletions(snapshot.filter((c) => !(c.task_id === task.id && c.day === day)));
+        if (!current.some((c) => c.task_id === task.id && c.day === day)) return;
+        commitCompletions(current.filter((c) => !(c.task_id === task.id && c.day === day)));
         const { error: err } = await supabase
           .from('task_completions')
           .delete()
@@ -224,8 +247,57 @@ export function TasksProvider({ children }: PropsWithChildren) {
         if (err) fail(err.message);
       }
     },
-    [userId],
+    [userId, commitCompletions],
   );
+
+  // A subtask follows its parent: per-day ticks if the parent repeats, completed_at otherwise.
+  const isDoneOn = useCallback((task: Task, day: string) => {
+    const owner = task.parent_id ? tasksRef.current.find((t) => t.id === task.parent_id) : task;
+    if (owner?.recurrence) return completionsRef.current.some((c) => c.task_id === task.id && c.day === day);
+    return Boolean(task.completed_at);
+  }, []);
+
+  const setDoneOn = useCallback(
+    (task: Task, owner: Task, day: string, done: boolean) => {
+      if (owner.recurrence) return setRecurringDone(task, day, done);
+      if (Boolean(task.completed_at) === done) return Promise.resolve();
+      return toggleTask(task, day);
+    },
+    [setRecurringDone, toggleTask],
+  );
+
+  const toggleSubtask = useCallback(
+    async (sub: Task, day: string) => {
+      const parent = tasksRef.current.find((t) => t.id === sub.parent_id);
+      if (!parent) return;
+      const nowDone = !isDoneOn(sub, day);
+      const siblings = tasksRef.current.filter((t) => t.parent_id === parent.id);
+      const allDone = siblings.every((t) => (t.id === sub.id ? nowDone : isDoneOn(t, day)));
+      await Promise.all([
+        setDoneOn(sub, parent, day, nowDone),
+        // Finishing the last subtask finishes the parent; unticking one reopens it.
+        allDone !== isDoneOn(parent, day) ? setDoneOn(parent, parent, day, allDone) : Promise.resolve(),
+      ]);
+    },
+    [isDoneOn, setDoneOn],
+  );
+
+  const setParentDone = useCallback(
+    async (parent: Task, day: string, done: boolean) => {
+      const subs = tasksRef.current.filter((t) => t.parent_id === parent.id);
+      await Promise.all([
+        ...subs.map((s) => setDoneOn(s, parent, day, done)),
+        setDoneOn(parent, parent, day, done),
+      ]);
+    },
+    [setDoneOn],
+  );
+
+  useEffect(() => {
+    reloadAfterError.current = () => {
+      refresh();
+    };
+  }, [refresh]);
 
   const value = useMemo(
     () => ({
@@ -240,8 +312,26 @@ export function TasksProvider({ children }: PropsWithChildren) {
       moveTask,
       deleteTask,
       setRecurringDone,
+      isDoneOn,
+      toggleSubtask,
+      setParentDone,
     }),
-    [tasks, completions, loading, error, refresh, addTask, updateTask, toggleTask, moveTask, deleteTask, setRecurringDone],
+    [
+      tasks,
+      completions,
+      loading,
+      error,
+      refresh,
+      addTask,
+      updateTask,
+      toggleTask,
+      moveTask,
+      deleteTask,
+      setRecurringDone,
+      isDoneOn,
+      toggleSubtask,
+      setParentDone,
+    ],
   );
 
   return <TasksContext.Provider value={value}>{children}</TasksContext.Provider>;

@@ -18,6 +18,7 @@ import { useSettings } from '@/providers/SettingsProvider';
 import { TaskRow } from '@/components/TaskRow';
 import { SwipeToDelete } from '@/components/SwipeToDelete';
 import { QuickAdd } from '@/components/QuickAdd';
+import { Subtasks } from '@/components/Subtasks';
 import {
   ReorderCell,
   ReorderProvider,
@@ -85,8 +86,29 @@ export default function Home() {
 
 function DayScreen() {
   const theme = useTheme();
-  const { tasks, completions, loading, error, refresh, addTask, toggleTask, setRecurringDone, deleteTask } =
-    useTasks();
+  const {
+    tasks,
+    completions,
+    loading,
+    error,
+    refresh,
+    addTask,
+    toggleTask,
+    setRecurringDone,
+    toggleSubtask,
+    setParentDone,
+    deleteTask,
+  } = useTasks();
+  // Parents whose steps are showing.
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const toggleExpanded = useCallback((id: string) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
   const dragging = useIsDragging();
   // Re-render when the day rollover setting changes, since it decides which day is "today".
   const { dayRolloverHour } = useSettings().settings;
@@ -111,13 +133,20 @@ function DayScreen() {
     () => new Set(sections.flatMap((s) => s.data.filter((e) => e.done).map((e) => e.id))),
     [sections],
   );
+  const parentIds = useMemo(
+    () => new Set(tasks.filter((t) => t.parent_id).map((t) => t.parent_id!)),
+    [tasks],
+  );
   const onToggle = useCallback(
     (task: Task) => {
-      if (task.recurrence) setRecurringDone(task, day, !doneIds.has(task.id));
+      // A parent's own checkbox only shows once it's done: unticking reopens it and its steps.
+      if (parentIds.has(task.id)) setParentDone(task, day, !doneIds.has(task.id));
+      else if (task.recurrence) setRecurringDone(task, day, !doneIds.has(task.id));
       else toggleTask(task, day);
     },
-    [toggleTask, setRecurringDone, day, doneIds],
+    [toggleTask, setRecurringDone, setParentDone, parentIds, day, doneIds],
   );
+  const onToggleSub = useCallback((sub: Task) => toggleSubtask(sub, day), [toggleSubtask, day]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -245,18 +274,20 @@ function DayScreen() {
                   index={index}
                   section={section}
                   onToggle={onToggle}
+                  onToggleSub={onToggleSub}
                   onDelete={deleteTask}
+                  expanded={expanded.has(item.id)}
+                  onExpand={toggleExpanded}
                 />
               ) : (
-                <SwipeToDelete label={item.task.title} onDelete={() => deleteTask(item.id)}>
-                  <TaskRow
-                    task={item.task}
-                    done={item.done}
-                    meta={item.meta}
-                    metaTone={item.metaTone}
-                    onToggle={onToggle}
-                  />
-                </SwipeToDelete>
+                <EntryBlock
+                  entry={item}
+                  onToggle={onToggle}
+                  onToggleSub={onToggleSub}
+                  onDelete={deleteTask}
+                  expanded={expanded.has(item.id)}
+                  onExpand={toggleExpanded}
+                />
               )
             }
             ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
@@ -269,18 +300,33 @@ function DayScreen() {
   );
 }
 
-type ReorderableTaskProps = {
+type EntryBlockProps = {
   entry: Entry;
-  index: number;
-  section: Section;
   onToggle: (task: Task) => void;
+  onToggleSub: (sub: Task) => void;
   onDelete: (id: string) => void;
+  expanded: boolean;
+  onExpand: (id: string) => void;
+  onLongPress?: () => void;
+  onPressOut?: () => void;
 };
 
-function ReorderableTask({ entry, index, section, onToggle, onDelete }: ReorderableTaskProps) {
-  const press = useReorderPress(entry.id, section.key, index, section.data);
+/** A task row, plus its steps underneath when it's a parent that's been tapped open. */
+function EntryBlock({
+  entry,
+  onToggle,
+  onToggleSub,
+  onDelete,
+  expanded,
+  onExpand,
+  onLongPress,
+  onPressOut,
+}: EntryBlockProps) {
+  const subs = entry.subtasks;
+  const isParent = subs.length > 0;
+  const progress = isParent ? subs.filter((s) => s.done).length / subs.length : undefined;
   return (
-    <ReorderRow id={entry.id} sectionKey={section.key} index={index}>
+    <View>
       <SwipeToDelete label={entry.task.title} onDelete={() => onDelete(entry.id)}>
         <TaskRow
           task={entry.task}
@@ -288,10 +334,28 @@ function ReorderableTask({ entry, index, section, onToggle, onDelete }: Reordera
           meta={entry.meta}
           metaTone={entry.metaTone}
           onToggle={onToggle}
-          onLongPress={press.onLongPress}
-          onPressOut={press.onPressOut}
+          progress={progress}
+          expanded={expanded}
+          onPress={isParent ? () => onExpand(entry.id) : undefined}
+          onLongPress={onLongPress}
+          onPressOut={onPressOut}
         />
       </SwipeToDelete>
+      {isParent && expanded && <Subtasks parent={entry.task} subtasks={subs} onToggle={onToggleSub} />}
+    </View>
+  );
+}
+
+type ReorderableTaskProps = Omit<EntryBlockProps, 'onLongPress' | 'onPressOut'> & {
+  index: number;
+  section: Section;
+};
+
+function ReorderableTask({ index, section, ...block }: ReorderableTaskProps) {
+  const press = useReorderPress(block.entry.id, section.key, index, section.data);
+  return (
+    <ReorderRow id={block.entry.id} sectionKey={section.key} index={index}>
+      <EntryBlock {...block} onLongPress={press.onLongPress} onPressOut={press.onPressOut} />
     </ReorderRow>
   );
 }

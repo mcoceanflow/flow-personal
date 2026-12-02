@@ -3,6 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import type { Task } from '@/lib/types';
+import { ProgressPie } from './ProgressPie';
 import { radius, spacing, useTheme } from '@/theme';
 
 type Props = {
@@ -13,13 +14,32 @@ type Props = {
   meta: string | null;
   metaTone?: 'muted' | 'overdue';
   onToggle: (task: Task) => void;
+  /** For parents: share of subtasks done (0-1). Shows a pie instead of the checkbox. */
+  progress?: number;
+  /** For parents: subtasks are showing (draws the chevron open). */
+  expanded?: boolean;
+  /** Replaces the default tap (opening the task screen); parents use it to show subtasks. */
+  onPress?: () => void;
   /** Press and hold (used to pick the row up for reordering). */
   onLongPress?: () => void;
   onPressOut?: () => void;
 };
 
-function TaskRowBase({ task, done, meta, metaTone = 'muted', onToggle, onLongPress, onPressOut }: Props) {
+function TaskRowBase({
+  task,
+  done,
+  meta,
+  metaTone = 'muted',
+  onToggle,
+  progress,
+  expanded,
+  onPress,
+  onLongPress,
+  onPressOut,
+}: Props) {
   const theme = useTheme();
+  const isParent = progress !== undefined;
+  const open = () => router.push({ pathname: '/task/[id]', params: { id: task.id } });
 
   const toggle = () => {
     if (Platform.OS !== 'web') {
@@ -30,40 +50,43 @@ function TaskRowBase({ task, done, meta, metaTone = 'muted', onToggle, onLongPre
 
   return (
     <Pressable
-      onPress={() => router.push({ pathname: '/task/[id]', params: { id: task.id } })}
+      onPress={onPress ?? open}
       onLongPress={onLongPress}
       onPressOut={onPressOut}
       delayLongPress={350}
-      style={({ pressed }) => [
-        styles.row,
-        { backgroundColor: theme.surface, opacity: pressed ? 0.7 : 1 },
-      ]}
+      style={({ pressed }) => [styles.row, { backgroundColor: theme.surface, opacity: pressed ? 0.7 : 1 }]}
     >
-      <Pressable
-        onPress={toggle}
-        hitSlop={12}
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: done }}
-        accessibilityLabel={done ? `Mark "${task.title}" not done` : `Complete "${task.title}"`}
-        style={[
-          styles.check,
-          {
-            borderColor: done ? theme.accent : theme.textMuted,
-            backgroundColor: done ? theme.accent : 'transparent',
-          },
-        ]}
-      >
-        {done && <Text style={[styles.checkMark, { color: theme.accentText }]}>✓</Text>}
-      </Pressable>
+      {isParent && !done ? (
+        <Pressable
+          onPress={onPress ?? open}
+          hitSlop={12}
+          accessibilityLabel={`${task.title}: ${Math.round((progress ?? 0) * 100)}% done. Show steps`}
+        >
+          <ProgressPie progress={progress ?? 0} />
+        </Pressable>
+      ) : (
+        <Pressable
+          onPress={toggle}
+          hitSlop={12}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: done }}
+          accessibilityLabel={done ? `Mark "${task.title}" not done` : `Complete "${task.title}"`}
+          style={[
+            styles.check,
+            {
+              borderColor: done ? theme.accent : theme.textMuted,
+              backgroundColor: done ? theme.accent : 'transparent',
+            },
+          ]}
+        >
+          {done && <Text style={[styles.checkMark, { color: theme.accentText }]}>✓</Text>}
+        </Pressable>
+      )}
 
       <View style={styles.body}>
         <Text
           numberOfLines={2}
-          style={[
-            styles.title,
-            { color: done ? theme.textMuted : theme.text },
-            done && styles.titleDone,
-          ]}
+          style={[styles.title, { color: done ? theme.textMuted : theme.text }, done && styles.titleDone]}
         >
           {task.title}
         </Text>
@@ -76,6 +99,7 @@ function TaskRowBase({ task, done, meta, metaTone = 'muted', onToggle, onLongPre
           </Text>
         ) : null}
       </View>
+      {isParent && <Text style={[styles.chevron, { color: theme.textMuted }]}>{expanded ? '⌃' : '⌄'}</Text>}
     </Pressable>
   );
 }
@@ -104,4 +128,5 @@ const styles = StyleSheet.create({
   title: { fontSize: 16 },
   titleDone: { textDecorationLine: 'line-through' },
   meta: { fontSize: 13 },
+  chevron: { fontSize: 18, paddingLeft: spacing.xs },
 });
