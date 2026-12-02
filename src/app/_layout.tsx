@@ -1,0 +1,58 @@
+import type { PropsWithChildren } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { AuthProvider, useAuth } from '@/providers/AuthProvider';
+import { TasksProvider } from '@/providers/TasksProvider';
+import { useTheme } from '@/theme';
+
+function RootStack() {
+  const { session, loading } = useAuth();
+  const theme = useTheme();
+
+  if (loading) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.background }}>
+        <ActivityIndicator color={theme.accent} />
+      </View>
+    );
+  }
+
+  return (
+    <Stack
+      screenOptions={{
+        headerStyle: { backgroundColor: theme.background },
+        headerTintColor: theme.accent,
+        headerTitleStyle: { color: theme.text },
+        headerShadowVisible: false,
+        contentStyle: { backgroundColor: theme.background },
+      }}
+    >
+      <Stack.Protected guard={!!session}>
+        <Stack.Screen name="index" options={{ title: 'Flow', headerLargeTitle: true }} />
+        <Stack.Screen name="task/[id]" options={{ title: 'Task', presentation: 'modal' }} />
+        <Stack.Screen name="settings" options={{ title: 'Settings', presentation: 'modal' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={!session}>
+        <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+function SessionScopedProviders({ children }: PropsWithChildren) {
+  const { session } = useAuth();
+  // Remount per user so no data leaks between accounts after sign-out.
+  return <TasksProvider key={session?.user.id ?? 'signed-out'}>{children}</TasksProvider>;
+}
+
+export default function RootLayout() {
+  return (
+    <AuthProvider>
+      <SessionScopedProviders>
+        <StatusBar style="auto" />
+        <RootStack />
+      </SessionScopedProviders>
+    </AuthProvider>
+  );
+}
