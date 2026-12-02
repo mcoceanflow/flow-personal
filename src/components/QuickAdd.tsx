@@ -6,14 +6,16 @@ import { radius, spacing, useTheme } from '@/theme';
 
 type Props = {
   onAdd: (title: string, dueDate: string | null) => void;
+  /** Day new tasks default to (the day being viewed). Defaults to today. */
+  defaultDay?: string;
 };
 
 /** Text field pinned to the bottom of the list. New tasks default to Today. */
-export function QuickAdd({ onAdd }: Props) {
+export function QuickAdd({ onAdd, defaultDay }: Props) {
   const theme = useTheme();
   const inputRef = useRef<TextInputInstance>(null);
   const [title, setTitle] = useState('');
-  const [dueDate, setDueDate] = useState<string | null>(today());
+  const [dueDate, setDueDate] = useState<string | null>(defaultDay ?? today());
   const [focused, setFocused] = useState(false);
 
   const submit = () => {

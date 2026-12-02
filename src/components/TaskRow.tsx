@@ -9,9 +9,12 @@ import { radius, spacing, useTheme } from '@/theme';
 type Props = {
   task: Task;
   onToggle: (task: Task) => void;
+  /** Press and hold (used to pick the row up for reordering). */
+  onLongPress?: () => void;
+  onPressOut?: () => void;
 };
 
-function TaskRowBase({ task, onToggle }: Props) {
+function TaskRowBase({ task, onToggle, onLongPress, onPressOut }: Props) {
   const theme = useTheme();
   const done = Boolean(task.completed_at);
   const overdue = !done && task.due_date !== null && task.due_date < today();
@@ -26,6 +29,9 @@ function TaskRowBase({ task, onToggle }: Props) {
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/task/[id]', params: { id: task.id } })}
+      onLongPress={onLongPress}
+      onPressOut={onPressOut}
+      delayLongPress={350}
       style={({ pressed }) => [
         styles.row,
         { backgroundColor: theme.surface, opacity: pressed ? 0.7 : 1 },

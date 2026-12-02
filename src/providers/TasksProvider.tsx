@@ -11,6 +11,7 @@ import {
 import { AppState } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import type { Task, TaskPatch } from '@/lib/types';
+import { backdatedCompletion, today } from '@/lib/dates';
 import { useAuth } from './AuthProvider';
 
 type TasksState = {
@@ -20,7 +21,10 @@ type TasksState = {
   refresh: () => Promise<void>;
   addTask: (title: string, dueDate: string | null) => Promise<void>;
   updateTask: (id: string, patch: TaskPatch) => Promise<void>;
-  toggleTask: (task: Task) => Promise<void>;
+  /** Complete or un-complete. Pass `onDay` (a past day) to count the completion for that day. */
+  toggleTask: (task: Task, onDay?: string) => Promise<void>;
+  /** Set a task's manual sort position (drag to reorder). */
+  moveTask: (id: string, position: number) => Promise<void>;
   deleteTask: (id: string) => Promise<void>;
 };
 
@@ -111,6 +115,7 @@ export function TasksProvider({ children }: PropsWithChildren) {
         notes: null,
         due_date: dueDate,
         completed_at: null,
+        position: Date.now() / 1000, // matches the DB default: new tasks go to the bottom
         created_at: now,
         updated_at: now,
       };
@@ -140,8 +145,17 @@ export function TasksProvider({ children }: PropsWithChildren) {
   );
 
   const toggleTask = useCallback(
-    (task: Task) =>
-      updateTask(task.id, { completed_at: task.completed_at ? null : new Date().toISOString() }),
+    (task: Task, onDay?: string) => {
+      if (task.completed_at) return updateTask(task.id, { completed_at: null });
+      const completedAt =
+        onDay && onDay < today() ? backdatedCompletion(onDay) : new Date().toISOString();
+      return updateTask(task.id, { completed_at: completedAt });
+    },
+    [updateTask],
+  );
+
+  const moveTask = useCallback(
+    (id: string, position: number) => updateTask(id, { position }),
     [updateTask],
   );
 
@@ -155,8 +169,8 @@ export function TasksProvider({ children }: PropsWithChildren) {
   );
 
   const value = useMemo(
-    () => ({ tasks, loading, error, refresh, addTask, updateTask, toggleTask, deleteTask }),
-    [tasks, loading, error, refresh, addTask, updateTask, toggleTask, deleteTask],
+    () => ({ tasks, loading, error, refresh, addTask, updateTask, toggleTask, moveTask, deleteTask }),
+    [tasks, loading, error, refresh, addTask, updateTask, toggleTask, moveTask, deleteTask],
   );
 
   return <TasksContext.Provider value={value}>{children}</TasksContext.Provider>;

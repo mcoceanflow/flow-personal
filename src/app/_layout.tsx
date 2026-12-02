@@ -29,7 +29,7 @@ function RootStack() {
       }}
     >
       <Stack.Protected guard={!!session}>
-        <Stack.Screen name="index" options={{ title: 'Flow', headerLargeTitle: true }} />
+        <Stack.Screen name="index" options={{ title: 'Flow', headerShown: false }} />
         <Stack.Screen name="task/[id]" options={{ title: 'Task', presentation: 'modal' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings', presentation: 'modal' }} />
       </Stack.Protected>

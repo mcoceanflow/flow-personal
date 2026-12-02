@@ -32,6 +32,40 @@ export function nextWeek(): string {
   return toDayString(addDays(d, daysUntilMonday));
 }
 
+/** The day `offset` days from today (negative = past). */
+export function dayFromToday(offset: number): string {
+  return toDayString(addDays(new Date(), offset));
+}
+
+/** Calendar day a timestamp falls on, in local time. */
+export function dayOf(iso: string): string {
+  return toDayString(new Date(iso));
+}
+
+/**
+ * Timestamp to record when a task is ticked off while looking at an earlier day.
+ * It lands late that evening (23:mm:ss using the current minutes and seconds), so it
+ * counts for that day and several catch-up ticks keep the order they were made in.
+ */
+export function backdatedCompletion(day: string): string {
+  const now = new Date();
+  const d = fromDayString(day);
+  d.setHours(23, now.getMinutes(), now.getSeconds(), now.getMilliseconds());
+  return d.toISOString();
+}
+
+/** Long label for the header: "Wednesday, December 2" (adds the year if it isn't this year). */
+export function formatLongDay(s: string): string {
+  const date = fromDayString(s);
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  return date.toLocaleDateString(undefined, {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  });
+}
+
 /** Short, friendly label: "Today", "Tomorrow", "Yesterday", "Fri", "Dec 12". */
 export function formatDay(s: string): string {
   const t = today();
