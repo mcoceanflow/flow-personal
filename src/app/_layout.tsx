@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { TasksProvider } from '@/providers/TasksProvider';
+import { SettingsProvider } from '@/providers/SettingsProvider';
 import { useTheme } from '@/theme';
 
 function RootStack() {
@@ -48,11 +49,13 @@ function SessionScopedProviders({ children }: PropsWithChildren) {
 
 export default function RootLayout() {
   return (
-    <AuthProvider>
-      <SessionScopedProviders>
-        <StatusBar style="auto" />
-        <RootStack />
-      </SessionScopedProviders>
-    </AuthProvider>
+    <SettingsProvider>
+      <AuthProvider>
+        <SessionScopedProviders>
+          <StatusBar style="auto" />
+          <RootStack />
+        </SessionScopedProviders>
+      </AuthProvider>
+    </SettingsProvider>
   );
 }

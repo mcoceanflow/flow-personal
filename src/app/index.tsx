@@ -14,6 +14,7 @@ import { Link } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useTasks } from '@/providers/TasksProvider';
+import { useSettings } from '@/providers/SettingsProvider';
 import { TaskRow } from '@/components/TaskRow';
 import { SwipeToDelete } from '@/components/SwipeToDelete';
 import { QuickAdd } from '@/components/QuickAdd';
@@ -165,6 +166,8 @@ function DayScreen() {
   const theme = useTheme();
   const { tasks, loading, error, refresh, addTask, toggleTask, deleteTask } = useTasks();
   const dragging = useIsDragging();
+  // Re-render when the day rollover setting changes, since it decides which day is "today".
+  const { dayRolloverHour } = useSettings().settings;
   const [offset, setOffset] = useState(0); // days from today
   const [flow, setFlow] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -173,7 +176,8 @@ function DayScreen() {
   const day = flow ? today() : dayFromToday(offset);
   const isToday = day === today();
 
-  const sections = useMemo(() => groupTasks(tasks, day, flow), [tasks, day, flow]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- rollover changes which completions count for `day`
+  const sections = useMemo(() => groupTasks(tasks, day, flow), [tasks, day, flow, dayRolloverHour]);
   const doneCount = useMemo(() => sections.find((s) => s.key === 'done')?.data.length ?? 0, [sections]);
 
   const onToggle = useCallback((task: Task) => toggleTask(task, day), [toggleTask, day]);

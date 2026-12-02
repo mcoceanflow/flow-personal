@@ -17,29 +17,45 @@ export function addDays(d: Date, n: number): Date {
   return copy;
 }
 
+/**
+ * Hour (0-6) when a new day starts. With 4, everything between midnight and 4 a.m.
+ * still belongs to the previous day: the app shows that day and completions count
+ * toward it. Set from Settings via SettingsProvider.
+ */
+let rolloverHour = 0;
+
+export function setDayRolloverHour(hour: number) {
+  rolloverHour = hour;
+}
+
+/** "Now", shifted back by the rollover so the date part is the day you're living in. */
+function logicalNow(): Date {
+  return new Date(Date.now() - rolloverHour * 3_600_000);
+}
+
 export function today(): string {
-  return toDayString(new Date());
+  return toDayString(logicalNow());
 }
 
 export function tomorrow(): string {
-  return toDayString(addDays(new Date(), 1));
+  return toDayString(addDays(logicalNow(), 1));
 }
 
 /** The coming Monday (or the Monday after, if today is Monday). */
 export function nextWeek(): string {
-  const d = new Date();
+  const d = logicalNow();
   const daysUntilMonday = ((8 - d.getDay()) % 7) || 7;
   return toDayString(addDays(d, daysUntilMonday));
 }
 
 /** The day `offset` days from today (negative = past). */
 export function dayFromToday(offset: number): string {
-  return toDayString(addDays(new Date(), offset));
+  return toDayString(addDays(logicalNow(), offset));
 }
 
-/** Calendar day a timestamp falls on, in local time. */
+/** The day a timestamp counts toward (local time, respecting the day rollover). */
 export function dayOf(iso: string): string {
-  return toDayString(new Date(iso));
+  return toDayString(new Date(Date.parse(iso) - rolloverHour * 3_600_000));
 }
 
 /**
@@ -71,7 +87,7 @@ export function formatDay(s: string): string {
   const t = today();
   if (s === t) return 'Today';
   if (s === tomorrow()) return 'Tomorrow';
-  if (s === toDayString(addDays(new Date(), -1))) return 'Yesterday';
+  if (s === toDayString(addDays(logicalNow(), -1))) return 'Yesterday';
   const date = fromDayString(s);
   const diff = Math.round((date.getTime() - fromDayString(t).getTime()) / 86_400_000);
   if (diff > 0 && diff < 7) return date.toLocaleDateString(undefined, { weekday: 'short' });
