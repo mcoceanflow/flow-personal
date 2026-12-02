@@ -5,7 +5,12 @@ import { useTasks } from '@/providers/TasksProvider';
 import { DueDatePicker } from '@/components/DueDatePicker';
 import { RepeatPicker } from '@/components/RepeatPicker';
 import { StepsEditor } from '@/components/StepsEditor';
-import { ReorderProvider, ReorderScrollView, type ReorderItem } from '@/components/Reorder';
+import {
+  HoldSheetWhileDragging,
+  ReorderProvider,
+  ReorderScrollView,
+  type ReorderItem,
+} from '@/components/Reorder';
 import { positionAfterMove, positionOf, type Task } from '@/lib/types';
 import { formatDay, today } from '@/lib/dates';
 import { describeRecurrence, type Recurrence } from '@/lib/recurrence';
@@ -114,6 +119,7 @@ export default function TaskDetail() {
 
   return (
     <ReorderProvider onMove={moveStep}>
+      <HoldSheetWhileDragging />
       <ReorderScrollView
         style={{ backgroundColor: theme.background }}
         contentContainerStyle={styles.container}

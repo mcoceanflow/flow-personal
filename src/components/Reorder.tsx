@@ -22,6 +22,7 @@ import {
   type ViewProps,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { Stack } from 'expo-router';
 import { spacing } from '@/theme';
 
 /** What the list hands in: rows only move among neighbours with the same `group` (date). */
@@ -244,6 +245,15 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
 /** True while a row is picked up (the list should stop scrolling). */
 export function useIsDragging(): boolean {
   return useReorder().drag !== null;
+}
+
+/**
+ * Turns off pull-down-to-close on the current sheet while a row is held, so dragging a row
+ * down moves the row instead of the sheet. Render it anywhere inside the provider on a modal screen.
+ */
+export function HoldSheetWhileDragging() {
+  const dragging = useIsDragging();
+  return <Stack.Screen options={{ gestureEnabled: !dragging }} />;
 }
 
 /** A ScrollView that holds still while a row inside it is being dragged. */
