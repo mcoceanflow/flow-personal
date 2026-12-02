@@ -25,14 +25,13 @@ import {
   useReorderPress,
 } from '@/components/Reorder';
 import { positionOf, type Task } from '@/lib/types';
-import { dayFromToday, dayOf, formatDay, formatLongDay, fromDayString, today } from '@/lib/dates';
+import { dayFromToday, dayOf, formatDay, fromDayString, today } from '@/lib/dates';
 import { spacing, useTheme } from '@/theme';
 
 type Section = {
   key: string;
   title: string;
   data: Task[];
-  tone?: 'overdue';
   /** Open tasks can be pressed-and-held to reorder; the Done list is ordered by time. */
   reorderable: boolean;
   /** Message shown when the section is empty (only sections with one are kept when empty). */
@@ -46,9 +45,10 @@ const byDueThenPosition = (a: Task, b: Task) =>
 const byCompletion = (a: Task, b: Task) => a.completed_at!.localeCompare(b.completed_at!);
 
 /**
- * Builds the sections for the day being viewed.
- * - Today: Overdue, Today, Upcoming, Someday, Done today.
- * - Flow mode: just today's unfinished tasks (Overdue + Today).
+ * Builds the list for the one day being viewed (never several days at once).
+ * - Today: today's tasks (anything overdue rolls forward to the top, marked in orange),
+ *   then undated Someday tasks, then what got done today.
+ * - Flow mode: just today's unfinished tasks.
  * - An earlier day: what was still open by then, plus what got done that day.
  * - A later day: what's due that day.
  */
@@ -64,37 +64,29 @@ function groupTasks(tasks: Task[], day: string, flow: boolean): Section[] {
   if (flow || day === t) {
     sections = [
       {
-        key: 'overdue',
-        title: 'Overdue',
-        data: open.filter((x) => x.due_date !== null && x.due_date < t).sort(byDueThenPosition),
-        tone: 'overdue',
+        key: 'day',
+        title: '',
+        data: open.filter((x) => x.due_date !== null && x.due_date <= t).sort(byDueThenPosition),
         reorderable: true,
-      },
-      {
-        key: 'today',
-        title: 'Today',
-        data: open.filter((x) => x.due_date === t).sort(byPosition),
-        reorderable: true,
-        empty: flow ? 'All done for today. 🌿' : undefined, // non-flow message depends on done count
+        empty: flow ? 'All done for today. 🌿' : undefined, // otherwise the message depends on the done count
       },
     ];
     if (!flow) {
       sections.push(
         {
-          key: 'upcoming',
-          title: 'Upcoming',
-          data: open.filter((x) => x.due_date !== null && x.due_date > t).sort(byDueThenPosition),
+          key: 'someday',
+          title: 'Someday',
+          data: open.filter((x) => !x.due_date).sort(byPosition),
           reorderable: true,
         },
-        { key: 'someday', title: 'Someday', data: open.filter((x) => !x.due_date).sort(byPosition), reorderable: true },
         doneSection,
       );
     }
   } else if (day < t) {
     sections = [
       {
-        key: 'open',
-        title: 'Still open',
+        key: 'day',
+        title: '',
         data: open.filter((x) => x.due_date !== null && x.due_date <= day).sort(byDueThenPosition),
         reorderable: true,
         empty: 'Nothing was left open on this day.',
@@ -104,37 +96,36 @@ function groupTasks(tasks: Task[], day: string, flow: boolean): Section[] {
   } else {
     sections = [
       {
-        key: 'due',
-        title: 'Due',
+        key: 'day',
+        title: '',
         data: open.filter((x) => x.due_date === day).sort(byPosition),
         reorderable: true,
-        empty: 'Nothing due this day yet.',
+        empty: 'Nothing planned for this day yet.',
       },
       doneSection,
     ];
   }
 
-  // Keep the main section even when empty (for its calm message); hide other empty ones.
-  return sections.filter((s) => s.data.length > 0 || s.key === 'today' || s.empty);
+  // Keep the day's own list even when empty (for its calm message); hide other empty sections.
+  return sections.filter((s) => s.data.length > 0 || s.key === 'day');
 }
 
-/** Big date header label: "Today" / "Yesterday" / "Tomorrow", otherwise "Mon, Nov 30". */
-function dayTitle(day: string): { title: string; subtitle: string | null } {
-  const rel = formatDay(day);
-  if (rel === 'Today' || rel === 'Yesterday' || rel === 'Tomorrow') {
-    return { title: rel, subtitle: formatLongDay(day) };
-  }
+/** Header: the date is the title ("Wed, Dec 2"), with "Today" / "Yesterday" / "Tomorrow" under it. */
+function dayTitle(day: string): { title: string; subtitle: string } {
   const date = fromDayString(day);
   const sameYear = date.getFullYear() === new Date().getFullYear();
-  return {
-    title: date.toLocaleDateString(undefined, {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      ...(sameYear ? {} : { year: 'numeric' }),
-    }),
-    subtitle: null,
-  };
+  const title = date.toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  });
+  const rel = formatDay(day);
+  const subtitle =
+    rel === 'Today' || rel === 'Yesterday' || rel === 'Tomorrow'
+      ? rel
+      : date.toLocaleDateString(undefined, { weekday: 'long' });
+  return { title, subtitle };
 }
 
 function tap() {
@@ -237,15 +228,25 @@ function DayScreen() {
                 {flow ? 'Flow' : title}
               </Text>
               <Text style={[styles.subtitle, { color: theme.textMuted }]} numberOfLines={1}>
-                {flow ? 'Just what’s left today' : (subtitle ?? ' ')}
+                {flow ? 'Just what’s left today' : subtitle}
               </Text>
             </Pressable>
             {!flow && (
               <View style={styles.arrows}>
-                <Pressable onPress={() => step(-1)} hitSlop={10} style={styles.arrow} accessibilityLabel="Previous day">
+                <Pressable
+                  onPress={() => step(-1)}
+                  hitSlop={10}
+                  style={styles.arrow}
+                  accessibilityLabel="Previous day"
+                >
                   <Text style={[styles.arrowText, { color: theme.accent }]}>‹</Text>
                 </Pressable>
-                <Pressable onPress={() => step(1)} hitSlop={10} style={styles.arrow} accessibilityLabel="Next day">
+                <Pressable
+                  onPress={() => step(1)}
+                  hitSlop={10}
+                  style={styles.arrow}
+                  accessibilityLabel="Next day"
+                >
                   <Text style={[styles.arrowText, { color: theme.accent }]}>›</Text>
                 </Pressable>
               </View>
@@ -275,17 +276,16 @@ function DayScreen() {
             stickySectionHeadersEnabled={false}
             contentContainerStyle={styles.listContent}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-            renderSectionHeader={({ section }) => (
-              <Text
-                style={[
-                  styles.sectionTitle,
-                  { color: section.tone === 'overdue' ? theme.overdue : theme.textMuted },
-                ]}
-              >
-                {section.title}
-                {section.data.length > 0 ? `  ${section.data.length}` : ''}
-              </Text>
-            )}
+            renderSectionHeader={({ section }) =>
+              section.title ? (
+                <Text style={[styles.sectionTitle, { color: theme.textMuted }]}>
+                  {section.title}
+                  {section.data.length > 0 ? `  ${section.data.length}` : ''}
+                </Text>
+              ) : (
+                <View style={{ height: spacing.md }} />
+              )
+            }
             renderSectionFooter={({ section }) => {
               if (section.data.length > 0) return null;
               const message =
@@ -303,10 +303,11 @@ function DayScreen() {
                   section={section}
                   onToggle={onToggle}
                   onDelete={deleteTask}
+                  viewDay={day}
                 />
               ) : (
                 <SwipeToDelete label={item.title} onDelete={() => deleteTask(item.id)}>
-                  <TaskRow task={item} onToggle={onToggle} />
+                  <TaskRow task={item} onToggle={onToggle} viewDay={day} />
                 </SwipeToDelete>
               )
             }
@@ -326,14 +327,21 @@ type ReorderableTaskProps = {
   section: Section;
   onToggle: (task: Task) => void;
   onDelete: (id: string) => void;
+  viewDay: string;
 };
 
-function ReorderableTask({ task, index, section, onToggle, onDelete }: ReorderableTaskProps) {
+function ReorderableTask({ task, index, section, onToggle, onDelete, viewDay }: ReorderableTaskProps) {
   const press = useReorderPress(task.id, section.key, index, section.data);
   return (
     <ReorderRow id={task.id} sectionKey={section.key} index={index}>
       <SwipeToDelete label={task.title} onDelete={() => onDelete(task.id)}>
-        <TaskRow task={task} onToggle={onToggle} onLongPress={press.onLongPress} onPressOut={press.onPressOut} />
+        <TaskRow
+          task={task}
+          onToggle={onToggle}
+          viewDay={viewDay}
+          onLongPress={press.onLongPress}
+          onPressOut={press.onPressOut}
+        />
       </SwipeToDelete>
     </ReorderRow>
   );

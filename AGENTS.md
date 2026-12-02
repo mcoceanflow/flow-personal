@@ -84,3 +84,10 @@ judgment. Act like a trusted senior engineer and product partner, not an order-t
   new paid service, or that could lose or expose data.
 - **Suggest, don't sprawl.** It's fine to point out a better idea or a future risk in a sentence or two,
   but don't build things he didn't ask for.
+
+## Seeing the app (cloud agents)
+
+There's no iPhone simulator in the cloud (it needs a Mac), so check layout with the web build:
+`scripts/preview.py` opens it at iPhone size with fake tasks and saves screenshots (see the file's
+header for the two commands). Look at the screenshots before handing a UI change to the owner; he
+still tests feel and gestures on his phone.

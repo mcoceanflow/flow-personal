@@ -142,9 +142,16 @@ export function SwipeToDelete({ children, onDelete, label }: Props) {
     extrapolate: 'clamp',
   });
 
+  // Hide the red layer at rest so its rounded corners don't show around the row's edges.
+  const actionOpacity = swipe.translateX.interpolate({
+    inputRange: [-2, 0],
+    outputRange: [1, 0],
+    extrapolate: 'clamp',
+  });
+
   return (
     <View style={styles.container}>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.danger }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.danger, opacity: actionOpacity }]}>
         <Pressable
           onPress={() => swipe.remove()}
           accessibilityRole="button"
@@ -155,7 +162,7 @@ export function SwipeToDelete({ children, onDelete, label }: Props) {
             <Text style={styles.actionText}>Delete</Text>
           </Animated.View>
         </Pressable>
-      </View>
+      </Animated.View>
 
       <Animated.View
         {...swipe.responder.panHandlers}

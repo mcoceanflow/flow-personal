@@ -9,15 +9,18 @@ import { radius, spacing, useTheme } from '@/theme';
 type Props = {
   task: Task;
   onToggle: (task: Task) => void;
+  /** The day the list is showing; the due date is only shown when it's a different day. */
+  viewDay?: string;
   /** Press and hold (used to pick the row up for reordering). */
   onLongPress?: () => void;
   onPressOut?: () => void;
 };
 
-function TaskRowBase({ task, onToggle, onLongPress, onPressOut }: Props) {
+function TaskRowBase({ task, onToggle, viewDay, onLongPress, onPressOut }: Props) {
   const theme = useTheme();
   const done = Boolean(task.completed_at);
   const overdue = !done && task.due_date !== null && task.due_date < today();
+  const showDue = task.due_date !== null && task.due_date !== viewDay;
 
   const toggle = () => {
     if (Platform.OS !== 'web') {
@@ -65,9 +68,9 @@ function TaskRowBase({ task, onToggle, onLongPress, onPressOut }: Props) {
         >
           {task.title}
         </Text>
-        {(task.due_date || task.notes) && !done ? (
+        {(showDue || task.notes) && !done ? (
           <Text numberOfLines={1} style={[styles.meta, { color: overdue ? theme.overdue : theme.textMuted }]}>
-            {[task.due_date ? formatDay(task.due_date) : null, task.notes ? '📝' : null]
+            {[showDue && task.due_date ? formatDay(task.due_date) : null, task.notes ? '📝' : null]
               .filter(Boolean)
               .join('  ·  ')}
           </Text>
