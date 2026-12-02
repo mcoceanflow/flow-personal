@@ -98,13 +98,24 @@ Connect app record for you; say yes. When Apple finishes processing (you'll get 
 
 ## Day-to-day: shipping changes to your phone
 
-- **JavaScript/UI changes** (most changes): publish an over-the-air update. Force-close and reopen
-  Flow (sometimes twice) to get it.
-  ```sh
-  eas update --channel production --environment production --message "what changed"
-  ```
+Automatic (GitHub Actions, needs the one-time `EXPO_TOKEN` secret below):
+
+- **Every push to `main`** runs typecheck + lint and, if they pass, publishes an over-the-air update
+  ([publish-update.yml](.github/workflows/publish-update.yml)). Force-close and reopen Flow (sometimes
+  twice) to get it. Bigger features are built on a branch and merged when ready.
+- **Undo:** revert the commit (`git revert <sha>`) and push; the previous version republishes.
 - **Native changes** (new native library, app icon, permissions, Expo SDK upgrade, or bumping
-  `version` in app.json): run a new build with step 5.
+  `version` in app.json) need a new build: GitHub → Actions → **Build iOS for TestFlight** → Run
+  workflow ([build-ios.yml](.github/workflows/build-ios.yml)).
+
+One-time setup: create a token at expo.dev → Account settings → Access tokens, then add it on GitHub
+under repo Settings → Secrets and variables → Actions as `EXPO_TOKEN`.
+
+Manual equivalents from your computer:
+```sh
+eas update --channel production --environment production --message "what changed"
+eas build --platform ios --profile production --auto-submit
+```
 
 ## Development commands
 

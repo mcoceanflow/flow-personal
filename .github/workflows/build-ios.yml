@@ -1,0 +1,30 @@
+# Manual only: a new iOS build sent to TestFlight. Needed for native changes
+# (new native library, icon, permissions, Expo SDK upgrade, app version bump).
+# Run it from GitHub -> Actions -> "Build iOS for TestFlight" -> Run workflow.
+name: Build iOS for TestFlight
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      - name: Build on Expo and submit to TestFlight
+        run: eas build --platform ios --profile production --auto-submit --non-interactive --no-wait

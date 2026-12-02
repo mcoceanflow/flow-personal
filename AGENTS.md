@@ -51,7 +51,9 @@ goals, fitness, food, relationships and memories, and later healthy social featu
   `grant ... to authenticated` (this Supabase project does not auto-grant new tables). Never put a secret or
   service_role key in the client.
 - Data flows through providers in `src/providers/` and updates optimistically, rolling back on error.
-- Distribution: EAS Build → TestFlight on the owner's iPhone. JS-only changes ship with `eas update`.
-  When a change needs a new native build, say so clearly.
+- Distribution: EAS Build → TestFlight on the owner's iPhone. Every push to `main` auto-publishes an
+  `eas update` via GitHub Actions after typecheck + lint, and the owner tests on his phone right away,
+  so keep `main` working. Put multi-step features on a branch and merge when done. When a change needs
+  a new native build, say so clearly (he runs the manual "Build iOS for TestFlight" workflow).
 - Network note for cloud agents: `npx expo install` may need `EXPO_OFFLINE=1` when api.expo.dev is
   unreachable (it then uses the SDK's bundled version list).
