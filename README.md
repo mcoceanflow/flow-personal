@@ -77,11 +77,8 @@ eas login
 eas init                    # links this repo to an Expo project (adds projectId to app.json)
 eas update:configure        # turns on over-the-air updates (adds updates.url to app.json)
 
-# Give cloud builds and updates your Supabase settings:
-for env in production preview development; do
-  eas env:create --environment $env --name EXPO_PUBLIC_SUPABASE_URL --value "https://YOUR-REF.supabase.co" --visibility plaintext
-  eas env:create --environment $env --name EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY --value "sb_publishable_..." --visibility plaintext
-done
+# Give cloud builds and updates your Supabase settings (reads your .env):
+eas env:push --path .env --environment production --environment preview --environment development --force
 ```
 
 Commit and push the `app.json` changes that `eas init` / `eas update:configure` make.
