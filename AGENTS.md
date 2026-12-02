@@ -47,7 +47,8 @@ goals, fitness, food, relationships and memories, and later healthy social featu
 `docs/VISION.md` for principles: calm over engagement, private by default, build from real daily use.
 
 - Backend: Supabase. Schema changes go in a new numbered file in `supabase/migrations/`, and every
-  table gets row level security with policies scoped to `auth.uid()`. Never put a secret or
+  table gets row level security with policies scoped to `auth.uid()`, plus an explicit
+  `grant ... to authenticated` (this Supabase project does not auto-grant new tables). Never put a secret or
   service_role key in the client.
 - Data flows through providers in `src/providers/` and updates optimistically, rolling back on error.
 - Distribution: EAS Build → TestFlight on the owner's iPhone. JS-only changes ship with `eas update`.

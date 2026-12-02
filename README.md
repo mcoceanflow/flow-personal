@@ -45,6 +45,7 @@ You do these steps once; after that, most changes reach your phone without reins
    and pick the West US region.
 2. Open **SQL Editor → New query**, paste all of
    [`supabase/migrations/0001_tasks.sql`](supabase/migrations/0001_tasks.sql), and click **Run**.
+   Then do the same with every later file in `supabase/migrations/`, in number order.
 3. Go to **Authentication → Sign In / Providers → Email** and turn **Confirm email** off for now
    (it's just you; this avoids a confirmation-link round trip). Turn it back on before inviting others.
 4. Copy two values from **Project Settings**: the **Project URL** (Data API) and the
