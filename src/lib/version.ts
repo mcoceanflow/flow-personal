@@ -9,4 +9,4 @@
  * stops over-the-air updates reaching the phone until a new TestFlight build is installed.
  * Only bump app.json's version together with a new native build.
  */
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION = '0.4.1';

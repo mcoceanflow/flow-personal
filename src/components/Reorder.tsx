@@ -37,6 +37,8 @@ type Drag = {
   lo: number;
   hi: number;
   height: number;
+  /** Space between rows in this list. */
+  gap: number;
 };
 
 /** Floating copy of the picked-up row, drawn above the whole list. */
@@ -45,7 +47,7 @@ type Ghost = { top: number; left: number; width: number; content: ReactNode };
 type RowEntry = { view: ViewInstance | null; content: ReactNode };
 
 type Api = {
-  start: (id: string, sectionKey: string, index: number, items: ReorderItem[]) => void;
+  start: (id: string, sectionKey: string, index: number, items: ReorderItem[], gap: number) => void;
   isDragging: (id: string) => boolean;
   grant: () => void;
   move: (dy: number) => void;
@@ -111,7 +113,7 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
       dragRef.current = next;
       setDrag(next);
     };
-    const heightOf = (id: string, fallback: number) => (heights.current.get(id) ?? fallback) + GAP;
+    const heightOf = (id: string, d: Drag) => (heights.current.get(id) ?? d.height) + d.gap;
 
     const end = () => {
       const d = dragRef.current;
@@ -124,7 +126,7 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
     };
 
     return {
-      start(id, sectionKey, index, items) {
+      start(id, sectionKey, index, items, gap) {
         if (dragRef.current) return;
         // Only reorder among rows with the same date, since lists are ordered by date.
         const group = items[index].group;
@@ -138,7 +140,7 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
         settling.current = false;
         dy.setValue(0);
         haptic('lift');
-        update({ id, sectionKey, from: index, to: index, lo, hi, height: heights.current.get(id) ?? 48 });
+        update({ id, sectionKey, from: index, to: index, lo, hi, height: heights.current.get(id) ?? 48, gap });
 
         // Measure the row and the screen area, then float a copy of the row above the list.
         const entry = rows.current.get(id);
@@ -164,7 +166,7 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
         let acc = 0;
         if (offset > 0) {
           for (let i = d.from + 1; i <= d.hi; i++) {
-            const h = heightOf(items[i].id, d.height);
+            const h = heightOf(items[i].id, d);
             if (offset > acc + h / 2) {
               to = i;
               acc += h;
@@ -172,7 +174,7 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
           }
         } else {
           for (let i = d.from - 1; i >= d.lo; i--) {
-            const h = heightOf(items[i].id, d.height);
+            const h = heightOf(items[i].id, d);
             if (-offset > acc + h / 2) {
               to = i;
               acc += h;
@@ -191,8 +193,8 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
         // Glide the floating row into the slot it's dropping into, then commit.
         const items = itemsRef.current;
         let target = 0;
-        if (d.to > d.from) for (let i = d.from + 1; i <= d.to; i++) target += heightOf(items[i].id, d.height);
-        else for (let i = d.from - 1; i >= d.to; i--) target -= heightOf(items[i].id, d.height);
+        if (d.to > d.from) for (let i = d.from + 1; i <= d.to; i++) target += heightOf(items[i].id, d);
+        else for (let i = d.from - 1; i >= d.to; i--) target -= heightOf(items[i].id, d);
         haptic('drop');
         Animated.timing(dy, { toValue: target, duration: 150, useNativeDriver: false }).start(end);
       },
@@ -243,10 +245,17 @@ export function useIsDragging(): boolean {
 }
 
 /** Hooks for the row's own long press (start) and press-out (cancel if it never moved). */
-export function useReorderPress(id: string, sectionKey: string, index: number, items: ReorderItem[]) {
+export function useReorderPress(
+  id: string,
+  sectionKey: string,
+  index: number,
+  items: ReorderItem[],
+  /** Space between rows in this list (the day list's separator by default). */
+  gap: number = GAP,
+) {
   const { api } = useReorder();
   return {
-    onLongPress: () => api.start(id, sectionKey, index, items),
+    onLongPress: () => api.start(id, sectionKey, index, items, gap),
     onPressOut: () => api.releaseIfIdle(id),
   };
 }
@@ -286,7 +295,7 @@ export function ReorderRow({ id, sectionKey, index, children }: RowProps) {
   const active = drag?.id === id;
   let target = 0;
   if (drag && !active && drag.sectionKey === sectionKey) {
-    const amount = drag.height + GAP;
+    const amount = drag.height + drag.gap;
     if (drag.from < drag.to && index > drag.from && index <= drag.to) target = -amount;
     else if (drag.to < drag.from && index >= drag.to && index < drag.from) target = amount;
   }

@@ -99,7 +99,19 @@ function TaskRowBase({
           </Text>
         ) : null}
       </View>
-      {isParent && <Text style={[styles.chevron, { color: theme.textMuted }]}>{expanded ? '⌃' : '⌄'}</Text>}
+      {isParent && (
+        // One glyph, flipped when closed, so open and closed match in size and position.
+        <View style={styles.chevronBox}>
+          <Text
+            style={[
+              styles.chevron,
+              { color: theme.textMuted, transform: [{ rotate: expanded ? '0deg' : '180deg' }] },
+            ]}
+          >
+            ⌃
+          </Text>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -128,5 +140,12 @@ const styles = StyleSheet.create({
   title: { fontSize: 16 },
   titleDone: { textDecorationLine: 'line-through' },
   meta: { fontSize: 13 },
-  chevron: { fontSize: 18, paddingLeft: spacing.xs },
+  chevronBox: {
+    width: 24,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: spacing.xs,
+  },
+  chevron: { fontSize: 18, lineHeight: 22, textAlign: 'center' },
 });

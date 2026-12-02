@@ -58,13 +58,15 @@ export default function Home() {
   const { moveTask } = useTasks();
 
   // Drag finished: place the task halfway between its new neighbours (same date only).
+  // Works for day rows and for a parent's steps: both carry their task.
   const onMove = useCallback(
     (rows: ReorderItem[], from: number, to: number) => {
-      const items = rows as Entry[];
+      const items = rows as (ReorderItem & { task: Task })[];
       const moved = items[from];
       const rest = items.filter((_, i) => i !== from);
       rest.splice(to, 0, moved);
-      const sameGroup = (x: Entry | undefined) => (x && x.group === moved.group ? x.task : undefined);
+      const sameGroup = (x: (typeof items)[number] | undefined) =>
+        x && x.group === moved.group ? x.task : undefined;
       const before = sameGroup(rest[to - 1]);
       const after = sameGroup(rest[to + 1]);
       let position: number;
