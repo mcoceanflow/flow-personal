@@ -5,6 +5,8 @@
 import { addDays, fromDayString, toDayString } from './dates';
 
 export type Recurrence =
+  /** Every day from the start date. A missed day doesn't carry over. */
+  | { kind: 'daily' }
   /** Every N weeks, on the start date's weekday. */
   | { kind: 'weekly'; every: number }
   /** Every month, on the start date's day of the month (the last day in shorter months). */
@@ -41,6 +43,7 @@ function monthlyIn(start: string, year: number, month: number): string {
  */
 export function occurrenceOnOrBefore(r: Recurrence, start: string, day: string): string | null {
   if (day < start) return null;
+  if (r.kind === 'daily') return day;
   if (r.kind === 'weekly') {
     const period = 7 * Math.max(1, r.every);
     const k = Math.floor(daysBetween(start, day) / period);
@@ -69,6 +72,7 @@ function ordinal(n: number): string {
 /** Plain description, e.g. "Every week on Wednesday", "Every month on the 2nd", "5 days a week". */
 export function describeRecurrence(r: Recurrence, start: string | null): string {
   const d = start ? fromDayString(start) : null;
+  if (r.kind === 'daily') return 'Every day';
   if (r.kind === 'weekly') {
     const when = d ? ` on ${WEEKDAYS[d.getDay()]}` : '';
     return r.every === 1 ? `Every week${when}` : `Every ${r.every} weeks${when}`;

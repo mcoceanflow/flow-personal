@@ -3,10 +3,11 @@ import * as Haptics from 'expo-haptics';
 import type { Recurrence } from '@/lib/recurrence';
 import { radius, spacing, useTheme } from '@/theme';
 
-type Choice = 'never' | 'weekly' | 'biweekly' | 'monthly' | 'per_week';
+type Choice = 'never' | 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'per_week';
 
 const CHOICES: { key: Choice; label: string }[] = [
   { key: 'never', label: 'Never' },
+  { key: 'daily', label: 'Every day' },
   { key: 'weekly', label: 'Every week' },
   { key: 'biweekly', label: 'Every 2 weeks' },
   { key: 'monthly', label: 'Every month' },
@@ -28,7 +29,8 @@ type Props = {
 export function RepeatPicker({ value, onChange }: Props) {
   const theme = useTheme();
   const current = choiceOf(value);
-  const times = value?.kind === 'per_week' ? value.times : 3;
+  // "Days a week" goes up to 6; every day is its own option (no weekly count).
+  const times = value?.kind === 'per_week' ? Math.min(value.times, 6) : 3;
 
   const tap = () => {
     if (Platform.OS !== 'web') Haptics.selectionAsync();
@@ -37,6 +39,7 @@ export function RepeatPicker({ value, onChange }: Props) {
   const pick = (c: Choice) => {
     tap();
     if (c === 'never') onChange(null);
+    else if (c === 'daily') onChange({ kind: 'daily' });
     else if (c === 'weekly') onChange({ kind: 'weekly', every: 1 });
     else if (c === 'biweekly') onChange({ kind: 'weekly', every: 2 });
     else if (c === 'monthly') onChange({ kind: 'monthly' });
@@ -44,7 +47,7 @@ export function RepeatPicker({ value, onChange }: Props) {
   };
 
   const step = (n: number) => {
-    const next = Math.min(7, Math.max(1, times + n));
+    const next = Math.min(6, Math.max(1, times + n));
     if (next === times) return;
     tap();
     onChange({ kind: 'per_week', times: next });
@@ -81,10 +84,10 @@ export function RepeatPicker({ value, onChange }: Props) {
             <Text style={[styles.stepText, { color: times > 1 ? theme.accent : theme.border }]}>−</Text>
           </Pressable>
           <Text style={[styles.stepValue, { color: theme.text }]}>
-            {times === 7 ? 'Every day' : `${times} ${times === 1 ? 'day' : 'days'} a week`}
+            {`${times} ${times === 1 ? 'day' : 'days'} a week`}
           </Text>
           <Pressable onPress={() => step(1)} hitSlop={8} style={styles.stepBtn} accessibilityLabel="More days">
-            <Text style={[styles.stepText, { color: times < 7 ? theme.accent : theme.border }]}>+</Text>
+            <Text style={[styles.stepText, { color: times < 6 ? theme.accent : theme.border }]}>+</Text>
           </Pressable>
         </View>
       )}

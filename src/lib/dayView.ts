@@ -34,6 +34,7 @@ const NOTE = '📝';
 const REPEAT = '↻';
 
 function shortRepeat(r: Recurrence): string {
+  if (r.kind === 'daily') return 'Daily';
   if (r.kind === 'weekly') return r.every === 1 ? 'Weekly' : `Every ${r.every} weeks`;
   if (r.kind === 'monthly') return 'Monthly';
   return `${r.times}× a week`;
