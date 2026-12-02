@@ -15,6 +15,7 @@ import { useHeaderHeight } from 'expo-router/react-navigation';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTasks } from '@/providers/TasksProvider';
 import { TaskRow } from '@/components/TaskRow';
+import { SwipeToDelete } from '@/components/SwipeToDelete';
 import { QuickAdd } from '@/components/QuickAdd';
 import type { Task } from '@/lib/types';
 import { toDayString, today } from '@/lib/dates';
@@ -62,7 +63,7 @@ function groupTasks(tasks: Task[], showCompleted: boolean): Section[] {
 export default function Home() {
   const theme = useTheme();
   const headerHeight = useHeaderHeight();
-  const { tasks, loading, error, refresh, addTask, toggleTask } = useTasks();
+  const { tasks, loading, error, refresh, addTask, toggleTask, deleteTask } = useTasks();
   const [showCompleted, setShowCompleted] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -137,7 +138,11 @@ export default function Home() {
                 </Text>
               ) : null
             }
-            renderItem={({ item }) => <TaskRow task={item} onToggle={toggleTask} />}
+            renderItem={({ item }) => (
+              <SwipeToDelete label={item.title} onDelete={() => deleteTask(item.id)}>
+                <TaskRow task={item} onToggle={toggleTask} />
+              </SwipeToDelete>
+            )}
             ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
             ListFooterComponent={
               <Pressable onPress={() => setShowCompleted((v) => !v)} style={styles.toggleDone} hitSlop={8}>
