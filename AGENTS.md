@@ -54,6 +54,10 @@ goals, fitness, food, relationships and memories, and later healthy social featu
   `razmepkfngtchtzbeadr`), apply the new migration file with it yourself, check the result, and tell the
   owner in a line. Ask him first for anything that deletes or rewrites data. Without the connector, he
   pastes the file into the dashboard's SQL Editor (works from his phone).
+- After applying a migration that touches policies, test it as the owner before shipping: in one
+  `execute_sql` call, `begin;` set `request.jwt.claims` to his user id, `set local role authenticated;`,
+  run the inserts/updates/selects the app will make, then `rollback;`. A policy must never query its
+  own table (that recursed in 0006); use a `security definer` function such as `public.is_own_task`.
 - Data flows through providers in `src/providers/` and updates optimistically, rolling back on error.
 - Distribution: EAS Build → TestFlight on the owner's iPhone. Every push to `main` auto-publishes an
   `eas update` via GitHub Actions after typecheck + lint, and the owner tests on his phone right away,
