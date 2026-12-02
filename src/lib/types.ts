@@ -34,6 +34,21 @@ export type Completion = {
   completed_at: string;
 };
 
+/**
+ * New position for the task moved from index `from` to `to` in `tasks` (one list, already in
+ * order): halfway between its new neighbours. Null if there's nothing to place it against.
+ */
+export function positionAfterMove(tasks: Task[], from: number, to: number): number | null {
+  const rest = tasks.filter((_, i) => i !== from);
+  rest.splice(to, 0, tasks[from]);
+  const before = rest[to - 1];
+  const after = rest[to + 1];
+  if (before && after) return (positionOf(before) + positionOf(after)) / 2;
+  if (before) return positionOf(before) + 1;
+  if (after) return positionOf(after) - 1;
+  return null;
+}
+
 /** A task's place in manual order. Falls back to creation time (same scale as the DB default). */
 export function positionOf(task: Task): number {
   return task.position ?? Date.parse(task.created_at) / 1000;

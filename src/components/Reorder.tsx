@@ -13,8 +13,10 @@ import {
   Animated,
   PanResponder,
   Platform,
+  ScrollView,
   StyleSheet,
   View,
+  type ScrollViewProps,
   type LayoutChangeEvent,
   type ViewInstance,
   type ViewProps,
@@ -242,6 +244,12 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
 /** True while a row is picked up (the list should stop scrolling). */
 export function useIsDragging(): boolean {
   return useReorder().drag !== null;
+}
+
+/** A ScrollView that holds still while a row inside it is being dragged. */
+export function ReorderScrollView(props: ScrollViewProps) {
+  const dragging = useIsDragging();
+  return <ScrollView {...props} scrollEnabled={!dragging} canCancelContentTouches={!dragging} />;
 }
 
 /** Hooks for the row's own long press (start) and press-out (cancel if it never moved). */

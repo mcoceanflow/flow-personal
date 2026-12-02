@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import type { Task } from '@/lib/types';
+import { ReorderRow, useReorderPress } from './Reorder';
 import { radius, spacing, useTheme } from '@/theme';
 
 type Props = {
@@ -11,7 +12,10 @@ type Props = {
   onRemove: (step: Task) => void;
 };
 
-/** The "Steps" list on a task's screen: tick, open, remove, and add subtasks. */
+/**
+ * The "Steps" list on a task's screen: tick, open, remove, add, and press-and-hold to drag.
+ * Must sit inside a ReorderProvider (the task screen has one).
+ */
 export function StepsEditor({ steps, onToggle, onAdd, onRemove }: Props) {
   const theme = useTheme();
   const [draft, setDraft] = useState('');
@@ -25,38 +29,17 @@ export function StepsEditor({ steps, onToggle, onAdd, onRemove }: Props) {
 
   return (
     <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-      {steps.map(({ task, done }) => (
-        <View key={task.id} style={[styles.row, { borderBottomColor: theme.border }]}>
-          <Pressable
-            onPress={() => onToggle(task)}
-            hitSlop={10}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: done }}
-            style={[
-              styles.check,
-              {
-                borderColor: done ? theme.accent : theme.textMuted,
-                backgroundColor: done ? theme.accent : 'transparent',
-              },
-            ]}
-          >
-            {done && <Text style={[styles.checkMark, { color: theme.accentText }]}>✓</Text>}
-          </Pressable>
-          <Pressable
-            style={styles.titleWrap}
-            onPress={() => router.push({ pathname: '/task/[id]', params: { id: task.id } })}
-          >
-            <Text
-              numberOfLines={2}
-              style={[styles.title, { color: done ? theme.textMuted : theme.text }, done && styles.titleDone]}
-            >
-              {task.title}
-            </Text>
-          </Pressable>
-          <Pressable onPress={() => onRemove(task)} hitSlop={10} accessibilityLabel={`Remove "${task.title}"`}>
-            <Text style={[styles.remove, { color: theme.textMuted }]}>✕</Text>
-          </Pressable>
-        </View>
+      {steps.map(({ task, done }, index) => (
+        <ReorderRow key={task.id} id={task.id} sectionKey="steps" index={index}>
+          <StepItem
+            task={task}
+            done={done}
+            index={index}
+            steps={steps}
+            onToggle={onToggle}
+            onRemove={onRemove}
+          />
+        </ReorderRow>
       ))}
       <TextInput
         value={draft}
@@ -72,6 +55,58 @@ export function StepsEditor({ steps, onToggle, onAdd, onRemove }: Props) {
   );
 }
 
+type StepItemProps = {
+  task: Task;
+  done: boolean;
+  index: number;
+  steps: Props['steps'];
+  onToggle: (step: Task) => void;
+  onRemove: (step: Task) => void;
+};
+
+function StepItem({ task, done, index, steps, onToggle, onRemove }: StepItemProps) {
+  const theme = useTheme();
+  const items = steps.map((s) => ({ id: s.task.id, group: 'steps', task: s.task }));
+  const reorder = useReorderPress(task.id, 'steps', index, items, 0); // rows sit flush
+  return (
+    // Solid background so the floating copy looks the same while dragging.
+    <View style={[styles.row, { borderBottomColor: theme.border, backgroundColor: theme.surface }]}>
+      <Pressable
+        onPress={() => onToggle(task)}
+        hitSlop={10}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: done }}
+        style={[
+          styles.check,
+          {
+            borderColor: done ? theme.accent : theme.textMuted,
+            backgroundColor: done ? theme.accent : 'transparent',
+          },
+        ]}
+      >
+        {done && <Text style={[styles.checkMark, { color: theme.accentText }]}>✓</Text>}
+      </Pressable>
+      <Pressable
+        style={styles.titleWrap}
+        onPress={() => router.push({ pathname: '/task/[id]', params: { id: task.id } })}
+        onLongPress={reorder.onLongPress}
+        onPressOut={reorder.onPressOut}
+        delayLongPress={350}
+      >
+        <Text
+          numberOfLines={2}
+          style={[styles.title, { color: done ? theme.textMuted : theme.text }, done && styles.titleDone]}
+        >
+          {task.title}
+        </Text>
+      </Pressable>
+      <Pressable onPress={() => onRemove(task)} hitSlop={10} accessibilityLabel={`Remove "${task.title}"`}>
+        <Text style={[styles.remove, { color: theme.textMuted }]}>✕</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.lg },
   row: {
@@ -81,7 +116,14 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  check: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  check: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   checkMark: { fontSize: 12, fontWeight: '700', lineHeight: 14 },
   titleWrap: { flex: 1 },
   title: { fontSize: 16 },
