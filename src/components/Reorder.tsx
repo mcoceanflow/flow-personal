@@ -291,7 +291,9 @@ export function ReorderRow({ id, sectionKey, index, children }: RowProps) {
 
   useEffect(() => {
     if (!drag) return;
-    Animated.timing(shift, { toValue: target, duration: 140, useNativeDriver: true }).start();
+    // JS-driven on purpose: a native-driven slide leaves iOS's own record of the row's
+    // position out of date after it resets, which made the next pick-up jump.
+    Animated.timing(shift, { toValue: target, duration: 140, useNativeDriver: false }).start();
   }, [drag, target, shift]);
 
   // Snap back to rest in the same frame the reordered list renders.
@@ -306,17 +308,17 @@ export function ReorderRow({ id, sectionKey, index, children }: RowProps) {
     if (!drag) api.setHeight(id, e.nativeEvent.layout.height);
   };
 
+  // The outer view never moves, so measuring it always gives the row's true resting spot;
+  // only the inner view slides aside for other rows.
   return (
-    <Animated.View
-      ref={viewRef}
-      collapsable={false}
-      {...responder.panHandlers}
-      onLayout={onLayout}
-      // While picked up, the real row is an empty slot; the floating copy is what you see.
-      style={{ transform: [{ translateY: shift }], opacity: active && ghostShown ? 0 : 1 }}
-    >
-      {children}
-    </Animated.View>
+    <View ref={viewRef} collapsable={false} onLayout={onLayout} {...responder.panHandlers}>
+      <Animated.View
+        // While picked up, the real row is an empty slot; the floating copy is what you see.
+        style={{ transform: [{ translateY: shift }], opacity: active && ghostShown ? 0 : 1 }}
+      >
+        {children}
+      </Animated.View>
+    </View>
   );
 }
 
