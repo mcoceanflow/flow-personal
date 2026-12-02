@@ -63,6 +63,16 @@ with sync_playwright() as p:
     page.mouse.up(); page.wait_for_timeout(500)
     page.screenshot(path=f'{out}/3-after-drag.png')
 
+    # Long-press "Practice guitar" and drag it down past two rows.
+    box = page.get_by_text('Practice guitar').bounding_box()
+    x, y = box['x'] + 60, box['y'] + box['height'] / 2
+    page.mouse.move(x, y); page.mouse.down(); page.wait_for_timeout(600)
+    for i in range(1, 21):
+        page.mouse.move(x, y + i * 9); page.wait_for_timeout(30)
+    page.screenshot(path=f'{out}/3b-dragging-down.png')
+    page.mouse.up(); page.wait_for_timeout(600)
+    page.screenshot(path=f'{out}/3c-after-drag-down.png')
+
     page.get_by_label('Previous day').click(); page.wait_for_timeout(400)
     page.screenshot(path=f'{out}/4-yesterday.png')
     page.get_by_label('Back to today').click(); page.wait_for_timeout(300)

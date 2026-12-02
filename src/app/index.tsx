@@ -41,8 +41,8 @@ type Section = {
 const byPosition = (a: Task, b: Task) => positionOf(a) - positionOf(b);
 const byDueThenPosition = (a: Task, b: Task) =>
   (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999') || byPosition(a, b);
-/** Done list: in the order you finished things, first at the top. */
-const byCompletion = (a: Task, b: Task) => a.completed_at!.localeCompare(b.completed_at!);
+/** Done list: most recently finished at the top. */
+const byCompletion = (a: Task, b: Task) => b.completed_at!.localeCompare(a.completed_at!);
 
 /**
  * Builds the list for the one day being viewed (never several days at once).
@@ -270,6 +270,8 @@ function DayScreen() {
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
             scrollEnabled={!dragging}
+            // While a task is held, the list must not grab the finger to scroll instead.
+            canCancelContentTouches={!dragging}
             sections={sections}
             keyExtractor={(t) => t.id}
             CellRendererComponent={ReorderCell}

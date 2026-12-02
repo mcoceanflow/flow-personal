@@ -16,6 +16,7 @@ import {
   StyleSheet,
   View,
   type LayoutChangeEvent,
+  type ViewInstance,
   type ViewProps,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
@@ -36,18 +37,25 @@ type Drag = {
   height: number;
 };
 
+/** Floating copy of the picked-up row, drawn above the whole list. */
+type Ghost = { top: number; left: number; width: number; content: ReactNode };
+
+type RowEntry = { view: ViewInstance | null; content: ReactNode };
+
 type Api = {
   start: (id: string, sectionKey: string, index: number, items: Task[]) => void;
   isDragging: (id: string) => boolean;
   grant: () => void;
   move: (dy: number) => void;
-  finish: () => void;
+  release: () => void;
   /** Called when the finger lifts; ends a drag that never moved. */
   releaseIfIdle: (id: string) => void;
+  register: (id: string, entry: RowEntry) => void;
+  unregister: (id: string) => void;
   setHeight: (id: string, height: number) => void;
 };
 
-type Ctx = { drag: Drag | null; dy: Animated.Value; api: Api };
+type Ctx = { drag: Drag | null; ghostShown: boolean; api: Api };
 
 const ReorderContext = createContext<Ctx | null>(null);
 
@@ -57,9 +65,10 @@ function useReorder(): Ctx {
   return ctx;
 }
 
-function haptic(kind: 'lift' | 'step') {
+function haptic(kind: 'lift' | 'step' | 'drop') {
   if (Platform.OS === 'web') return;
   if (kind === 'lift') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  else if (kind === 'drop') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   else Haptics.selectionAsync();
 }
 
@@ -71,18 +80,25 @@ type ProviderProps = PropsWithChildren<{
 /**
  * Press-and-hold-to-drag reordering, built on PanResponder + Animated (no native
  * modules, so it ships over the air). One drag at a time:
- *  - a long press on a row calls `start`,
- *  - the row's ReorderRow then claims the finger's movement and follows it,
+ *  - a long press on a row calls `start`, which measures the row and draws a floating
+ *    copy of it (the "ghost") above everything, while the real row becomes an empty slot,
+ *  - the row's ReorderRow claims the finger's movement and the ghost follows it,
  *  - rows in between slide out of the way,
- *  - on release `onMove` reports the new index.
+ *  - on release the ghost glides into its new slot, then `onMove` reports the new index.
+ * Drawing the ghost outside the list keeps it on top on iOS, where a row inside the
+ * list can end up underneath the rows after it.
  */
 export function ReorderProvider({ children, onMove }: ProviderProps) {
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [ghost, setGhost] = useState<Ghost | null>(null);
   const [dy] = useState(() => new Animated.Value(0));
+  const rootRef = useRef<ViewInstance>(null);
   const dragRef = useRef<Drag | null>(null);
   const itemsRef = useRef<Task[]>([]);
+  const rows = useRef(new Map<string, RowEntry>());
   const heights = useRef(new Map<string, number>());
   const granted = useRef(false);
+  const settling = useRef(false);
   const onMoveRef = useRef(onMove);
   useEffect(() => {
     onMoveRef.current = onMove;
@@ -95,11 +111,13 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
     };
     const heightOf = (id: string, fallback: number) => (heights.current.get(id) ?? fallback) + GAP;
 
-    const finish = () => {
+    const end = () => {
       const d = dragRef.current;
       if (!d) return;
       if (d.to !== d.from) onMoveRef.current(itemsRef.current, d.from, d.to);
       granted.current = false;
+      settling.current = false;
+      setGhost(null);
       update(null);
     };
 
@@ -115,16 +133,29 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
         if (lo === hi) return; // nothing to swap with
         itemsRef.current = items;
         granted.current = false;
+        settling.current = false;
+        dy.setValue(0);
         haptic('lift');
         update({ id, sectionKey, from: index, to: index, lo, hi, height: heights.current.get(id) ?? 48 });
+
+        // Measure the row and the screen area, then float a copy of the row above the list.
+        const entry = rows.current.get(id);
+        const root = rootRef.current;
+        if (!entry?.view || !root) return;
+        root.measureInWindow((rootX, rootY) => {
+          entry.view?.measureInWindow((x, y, width) => {
+            if (dragRef.current?.id !== id) return;
+            setGhost({ top: y - rootY, left: x - rootX, width, content: entry.content });
+          });
+        });
       },
-      isDragging: (id) => dragRef.current?.id === id,
+      isDragging: (id) => dragRef.current?.id === id && !settling.current,
       grant() {
         granted.current = true;
       },
       move(offset) {
         const d = dragRef.current;
-        if (!d) return;
+        if (!d || settling.current) return;
         dy.setValue(offset);
         const items = itemsRef.current;
         let to = d.from;
@@ -151,13 +182,30 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
           update({ ...d, to });
         }
       },
-      finish,
+      release() {
+        const d = dragRef.current;
+        if (!d || settling.current) return;
+        settling.current = true;
+        // Glide the floating row into the slot it's dropping into, then commit.
+        const items = itemsRef.current;
+        let target = 0;
+        if (d.to > d.from) for (let i = d.from + 1; i <= d.to; i++) target += heightOf(items[i].id, d.height);
+        else for (let i = d.from - 1; i >= d.to; i--) target -= heightOf(items[i].id, d.height);
+        haptic('drop');
+        Animated.timing(dy, { toValue: target, duration: 150, useNativeDriver: false }).start(end);
+      },
       releaseIfIdle(id) {
-        // The finger lifting also ends the press when the drag takes over the touch,
-        // so wait a tick and only cancel if the drag never actually started moving.
+        // The press also ends when the drag takes over the touch, so wait a tick and
+        // only cancel if the finger lifted without the drag ever starting to move.
         setTimeout(() => {
-          if (dragRef.current?.id === id && !granted.current) finish();
+          if (dragRef.current?.id === id && !granted.current && !settling.current) end();
         }, 0);
+      },
+      register(id, entry) {
+        rows.current.set(id, entry);
+      },
+      unregister(id) {
+        rows.current.delete(id);
       },
       setHeight(id, height) {
         heights.current.set(id, height);
@@ -165,13 +213,26 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
     };
   }, [dy]);
 
-  // Snap back to rest in the same frame the reordered list renders.
-  useLayoutEffect(() => {
-    if (!drag) dy.setValue(0);
-  }, [drag, dy]);
+  const value = useMemo(() => ({ drag, ghostShown: ghost !== null, api }), [drag, ghost, api]);
 
-  const value = useMemo(() => ({ drag, dy, api }), [drag, dy, api]);
-  return <ReorderContext.Provider value={value}>{children}</ReorderContext.Provider>;
+  return (
+    <ReorderContext.Provider value={value}>
+      <View ref={rootRef} style={styles.root} collapsable={false}>
+        {children}
+        {ghost && (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.ghost,
+              { top: ghost.top, left: ghost.left, width: ghost.width, transform: [{ translateY: dy }] },
+            ]}
+          >
+            {ghost.content}
+          </Animated.View>
+        )}
+      </View>
+    </ReorderContext.Provider>
+  );
 }
 
 /** True while a row is picked up (the list should stop scrolling). */
@@ -195,10 +256,17 @@ type RowProps = {
   children: ReactNode;
 };
 
-/** Wraps a row so it can be dragged (once long-pressed) and slide aside for other rows. */
+/** Wraps a row so it can be picked up (once long-pressed) and slide aside for other rows. */
 export function ReorderRow({ id, sectionKey, index, children }: RowProps) {
-  const { drag, dy, api } = useReorder();
+  const { drag, ghostShown, api } = useReorder();
   const [shift] = useState(() => new Animated.Value(0));
+  const viewRef = useRef<ViewInstance>(null);
+
+  // Keep the provider's copy of this row's content fresh, for the floating ghost.
+  useEffect(() => {
+    api.register(id, { view: viewRef.current, content: children });
+  });
+  useEffect(() => () => api.unregister(id), [api, id]);
 
   // Rows are keyed by task id, so `id` never changes for a mounted row.
   const [responder] = useState(() =>
@@ -207,8 +275,8 @@ export function ReorderRow({ id, sectionKey, index, children }: RowProps) {
       onMoveShouldSetPanResponderCapture: () => api.isDragging(id),
       onPanResponderGrant: () => api.grant(),
       onPanResponderMove: (_, g) => api.move(g.dy),
-      onPanResponderRelease: () => api.finish(),
-      onPanResponderTerminate: () => api.finish(),
+      onPanResponderRelease: () => api.release(),
+      onPanResponderTerminate: () => api.release(),
       onPanResponderTerminationRequest: () => false,
     }),
   );
@@ -226,6 +294,7 @@ export function ReorderRow({ id, sectionKey, index, children }: RowProps) {
     Animated.timing(shift, { toValue: target, duration: 140, useNativeDriver: true }).start();
   }, [drag, target, shift]);
 
+  // Snap back to rest in the same frame the reordered list renders.
   useLayoutEffect(() => {
     if (!drag) {
       shift.stopAnimation();
@@ -239,12 +308,12 @@ export function ReorderRow({ id, sectionKey, index, children }: RowProps) {
 
   return (
     <Animated.View
+      ref={viewRef}
+      collapsable={false}
       {...responder.panHandlers}
       onLayout={onLayout}
-      style={[
-        { transform: [{ translateY: active ? dy : shift }, { scale: active ? 1.02 : 1 }] },
-        active && styles.lifted,
-      ]}
+      // While picked up, the real row is an empty slot; the floating copy is what you see.
+      style={{ transform: [{ translateY: shift }], opacity: active && ghostShown ? 0 : 1 }}
     >
       {children}
     </Animated.View>
@@ -254,8 +323,9 @@ export function ReorderRow({ id, sectionKey, index, children }: RowProps) {
 type CellProps = ViewProps & { cellKey: string; index?: number; item?: unknown };
 
 /**
- * List cell that draws the dragged row above its neighbours. Pass as the list's
- * CellRendererComponent. (SectionList cell keys look like "<section>:<task id>".)
+ * List cell that keeps the picked-up row's slot above its neighbours (a fallback for
+ * the moment before the floating copy appears). Pass as the list's CellRendererComponent.
+ * (SectionList cell keys look like "<section>:<task id>".)
  */
 export function ReorderCell({ cellKey, style, children, index: _index, item: _item, ...rest }: CellProps) {
   const { drag } = useReorder();
@@ -268,12 +338,14 @@ export function ReorderCell({ cellKey, style, children, index: _index, item: _it
 }
 
 const styles = StyleSheet.create({
-  lifted: {
+  root: { flex: 1 },
+  ghost: {
+    position: 'absolute',
     shadowColor: '#000',
     shadowOpacity: 0.18,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
+    elevation: 8,
   },
   cellOnTop: { zIndex: 10, elevation: 10 },
 });
