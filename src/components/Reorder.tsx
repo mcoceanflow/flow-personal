@@ -25,6 +25,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import * as Haptics from 'expo-haptics';
 import { Stack } from 'expo-router';
 import { spacing } from '@/theme';
+import { autoScrollSpeed, groupRange, settleOffset, slotFor } from '@/lib/reorderMath';
 
 /** What the list hands in: rows only move among neighbours with the same `group` (date). */
 export type ReorderItem = { id: string; group: string | null };
@@ -163,27 +164,10 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
     const retarget = () => {
       const d = dragRef.current;
       if (!d || settling.current) return;
-      const offset = lastOffset.current + scrolled();
       const items = itemsRef.current;
-      let to = d.from;
-      let acc = 0;
-      if (offset > 0) {
-        for (let i = d.from + 1; i <= d.hi; i++) {
-          const h = heightOf(items[i].id, d);
-          if (offset > acc + h / 2) {
-            to = i;
-            acc += h;
-          } else break;
-        }
-      } else {
-        for (let i = d.from - 1; i >= d.lo; i--) {
-          const h = heightOf(items[i].id, d);
-          if (-offset > acc + h / 2) {
-            to = i;
-            acc += h;
-          } else break;
-        }
-      }
+      const to = slotFor(lastOffset.current + scrolled(), d.from, d.lo, d.hi, (i) =>
+        heightOf(items[i].id, d),
+      );
       if (to !== d.to) {
         haptic('step');
         update({ ...d, to });
@@ -215,12 +199,13 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
     const updateAutoScroll = () => {
       const vp = viewport.current;
       if (!vp || fingerStartY.current === null) return;
-      const y = fingerStartY.current + lastOffset.current;
-      const fromTop = y - vp.top;
-      const fromBottom = vp.top + vp.height - y;
-      let v = 0;
-      if (fromTop < EDGE) v = -MAX_SPEED * Math.min(1, (EDGE - fromTop) / EDGE);
-      else if (fromBottom < EDGE) v = MAX_SPEED * Math.min(1, (EDGE - fromBottom) / EDGE);
+      const v = autoScrollSpeed(
+        fingerStartY.current + lastOffset.current,
+        vp.top,
+        vp.height,
+        EDGE,
+        MAX_SPEED,
+      );
       speed.current = v;
       if (v !== 0 && frame.current === null) frame.current = requestAnimationFrame(tick);
       if (v === 0) stopAutoScroll();
@@ -242,11 +227,10 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
       start(id, sectionKey, index, items, gap, touchY) {
         if (dragRef.current || !items[index]) return;
         // Only reorder among rows of the same group (date), since lists are ordered by date.
-        const group = items[index].group;
-        let lo = index;
-        let hi = index;
-        while (lo > 0 && items[lo - 1].group === group) lo--;
-        while (hi < items.length - 1 && items[hi + 1].group === group) hi++;
+        const { lo, hi } = groupRange(
+          items.map((x) => x.group),
+          index,
+        );
         if (lo === hi) return; // nothing to swap with
         itemsRef.current = items;
         settling.current = false;
@@ -301,9 +285,7 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
         // Glide the floating row into the slot it's dropping into (allowing for any
         // auto-scroll since the drag began), then commit.
         const items = itemsRef.current;
-        let target = -scrolled();
-        if (d.to > d.from) for (let i = d.from + 1; i <= d.to; i++) target += heightOf(items[i].id, d);
-        else for (let i = d.from - 1; i >= d.to; i--) target -= heightOf(items[i].id, d);
+        const target = settleOffset(d.from, d.to, (i) => heightOf(items[i].id, d), scrolled());
         haptic('drop');
         Animated.timing(dy, { toValue: target, duration: 150, useNativeDriver: false }).start(end);
       },

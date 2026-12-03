@@ -44,6 +44,9 @@ jobs:
       - name: Lint
         run: npx expo lint
 
+      - name: Logic tests (an update never ships if these fail)
+        run: npm test
+
       - name: Publish to the production channel
         run: |
           MSG="$(git log -1 --pretty=%s)"

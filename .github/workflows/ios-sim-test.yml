@@ -8,9 +8,29 @@ name: iPhone simulator tests
 
 on:
   workflow_dispatch: {}
+  # Only when something that affects touch, gestures or native code changes (~40 min run).
+  push:
+    branches-ignore: [e2e-results]
+    paths:
+      - src/components/Reorder.tsx
+      - src/components/SwipeToDelete.tsx
+      - src/components/TaskRow.tsx
+      - src/components/Subtasks.tsx
+      - src/components/StepsEditor.tsx
+      - src/lib/reorderMath.ts
+      - src/app/index.tsx
+      - src/app/task/**
+      - src/app/_layout.tsx
+      - package.json
+      - package-lock.json
+      - app.json
+      - e2e/ios/**
+      - e2e/seed.mjs
+      - .github/workflows/ios-sim-test.yml
 
+# One run at a time on the shared test account; a newer push replaces a waiting run.
 concurrency:
-  group: ios-sim-test
+  group: test-account
   cancel-in-progress: false
 
 jobs:

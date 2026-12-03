@@ -12,6 +12,7 @@ import { AppState } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import type { Completion, Task, TaskPatch } from '@/lib/types';
 import { backdatedCompletion, today } from '@/lib/dates';
+import { parentDoneAfterToggle } from '@/lib/steps';
 import { useAuth } from './AuthProvider';
 
 type TasksState = {
@@ -184,17 +185,13 @@ export function TasksProvider({ children }: PropsWithChildren) {
   const toggleTask = useCallback(
     (task: Task, onDay?: string) => {
       if (task.completed_at) return updateTask(task.id, { completed_at: null });
-      const completedAt =
-        onDay && onDay < today() ? backdatedCompletion(onDay) : new Date().toISOString();
+      const completedAt = onDay && onDay < today() ? backdatedCompletion(onDay) : new Date().toISOString();
       return updateTask(task.id, { completed_at: completedAt });
     },
     [updateTask],
   );
 
-  const moveTask = useCallback(
-    (id: string, position: number) => updateTask(id, { position }),
-    [updateTask],
-  );
+  const moveTask = useCallback((id: string, position: number) => updateTask(id, { position }), [updateTask]);
 
   const deleteTask = useCallback(
     (id: string) =>
@@ -235,7 +232,10 @@ export function TasksProvider({ children }: PropsWithChildren) {
           .select()
           .single();
         if (err) fail(err.message);
-        else commitCompletions(completionsRef.current.map((c) => (c.id === draft.id ? (data as Completion) : c)));
+        else
+          commitCompletions(
+            completionsRef.current.map((c) => (c.id === draft.id ? (data as Completion) : c)),
+          );
       } else {
         if (!current.some((c) => c.task_id === task.id && c.day === day)) return;
         commitCompletions(current.filter((c) => !(c.task_id === task.id && c.day === day)));
@@ -272,7 +272,11 @@ export function TasksProvider({ children }: PropsWithChildren) {
       if (!parent) return;
       const nowDone = !isDoneOn(sub, day);
       const siblings = tasksRef.current.filter((t) => t.parent_id === parent.id);
-      const allDone = siblings.every((t) => (t.id === sub.id ? nowDone : isDoneOn(t, day)));
+      const allDone = parentDoneAfterToggle(
+        siblings.map((t) => ({ id: t.id, done: isDoneOn(t, day) })),
+        sub.id,
+        nowDone,
+      );
       await Promise.all([
         setDoneOn(sub, parent, day, nowDone),
         // Finishing the last subtask finishes the parent; unticking one reopens it.

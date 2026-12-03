@@ -40,11 +40,23 @@ export type Completion = {
  * New position for the task moved from index `from` to `to` in `tasks` (one list, already in
  * order): halfway between its new neighbours. Null if there's nothing to place it against.
  */
-export function positionAfterMove(tasks: Task[], from: number, to: number): number | null {
-  const rest = tasks.filter((_, i) => i !== from);
-  rest.splice(to, 0, tasks[from]);
-  const before = rest[to - 1];
-  const after = rest[to + 1];
+export function positionAfterMove(
+  tasks: Task[],
+  from: number,
+  to: number,
+  /** Optional: only neighbours in the same group (date) count; others are ignored. */
+  groups?: (string | null)[],
+): number | null {
+  const order = tasks.map((_, i) => i).filter((i) => i !== from);
+  order.splice(to, 0, from);
+  const neighbour = (k: number) => {
+    const i = order[k];
+    if (i === undefined) return undefined;
+    if (groups && groups[i] !== groups[from]) return undefined;
+    return tasks[i];
+  };
+  const before = neighbour(to - 1);
+  const after = neighbour(to + 1);
   if (before && after) return (positionOf(before) + positionOf(after)) / 2;
   if (before) return positionOf(before) + 1;
   if (after) return positionOf(after) - 1;

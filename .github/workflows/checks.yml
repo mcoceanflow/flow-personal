@@ -1,0 +1,86 @@
+# Fast checks on every push (any branch). See AGENTS.md > Tests.
+#   logic     typecheck, lint, unit tests (tests/unit)          ~1 min
+#   screens   web build clicked through with fake data          ~4 min
+#   database  access rules, signed in as the test account       ~1 min
+# Gesture tests on a real iPhone simulator are separate (ios-sim-test.yml) and only run when
+# gesture-related files change.
+name: Checks
+
+on:
+  push:
+    branches-ignore: [e2e-results]
+  workflow_dispatch: {}
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  logic:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npx expo lint
+      - name: Logic tests
+        run: npm test
+
+  screens:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build the web version (fake backend address; data is mocked)
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: https://demo.supabase.co
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: demo
+        run: npx expo export --platform web --output-dir /tmp/flow-web
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install Playwright
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Screen checks
+        run: |
+          mkdir -p /tmp/screens
+          python -I e2e/web/checks.py /tmp/flow-web /tmp/screens
+
+  database:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    # Shares the test account with the simulator tests, which reset it; don't overlap.
+    concurrency:
+      group: test-account
+      cancel-in-progress: false
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: https://razmepkfngtchtzbeadr.supabase.co
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_jpqP4o4bJbb-2XmzJSiyxQ_ARuOEblC
+      TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
+      TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Database rule checks
+        run: node e2e/db-rules.mjs

@@ -27,8 +27,9 @@ import {
   useIsDragging,
   useReorderScroller,
 } from '@/components/Reorder';
-import { positionOf, type Task } from '@/lib/types';
+import { positionAfterMove, type Task } from '@/lib/types';
 import { buildDay, type Entry, type Section } from '@/lib/dayView';
+import { stepProgress } from '@/lib/steps';
 import type { ReorderItem } from '@/components/Reorder';
 import { dayFromToday, formatDay, fromDayString, today } from '@/lib/dates';
 import { spacing, useTheme } from '@/theme';
@@ -63,19 +64,13 @@ export default function Home() {
   const onMove = useCallback(
     (rows: ReorderItem[], from: number, to: number) => {
       const items = rows as (ReorderItem & { task: Task })[];
-      const moved = items[from];
-      const rest = items.filter((_, i) => i !== from);
-      rest.splice(to, 0, moved);
-      const sameGroup = (x: (typeof items)[number] | undefined) =>
-        x && x.group === moved.group ? x.task : undefined;
-      const before = sameGroup(rest[to - 1]);
-      const after = sameGroup(rest[to + 1]);
-      let position: number;
-      if (before && after) position = (positionOf(before) + positionOf(after)) / 2;
-      else if (before) position = positionOf(before) + 1;
-      else if (after) position = positionOf(after) - 1;
-      else return;
-      moveTask(moved.id, position);
+      const position = positionAfterMove(
+        items.map((x) => x.task),
+        from,
+        to,
+        items.map((x) => x.group),
+      );
+      if (position !== null) moveTask(items[from].id, position);
     },
     [moveTask],
   );
@@ -365,7 +360,7 @@ function EntryBlock({
 }: EntryBlockProps) {
   const subs = entry.subtasks;
   const isParent = subs.length > 0;
-  const progress = isParent ? subs.filter((s) => s.done).length / subs.length : undefined;
+  const progress = isParent ? stepProgress(subs) : undefined;
   const row = (
     <View>
       <SwipeToDelete

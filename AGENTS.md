@@ -99,6 +99,29 @@ judgment. Act like a trusted senior engineer and product partner, not an order-t
 - **Suggest, don't sprawl.** It's fine to point out a better idea or a future risk in a sentence or two,
   but don't build things he didn't ask for.
 
+## Tests
+
+Three layers, by speed. Every feature or fix gets a test in the fastest layer that can catch it,
+in the same change; when fixing a bug, first add a test that fails because of it.
+
+1. **Logic tests** (`npm test`, ~1 s): `tests/unit/*.test.ts` on the pure modules in `src/lib`
+   (dates and day rollover, `recurrence`, `dayView`, `reorderMath`, `steps`, positions). Keep rules
+   in `src/lib` (not in components) so they can be tested. Run before every push; `publish-update.yml`
+   refuses to publish to the owner's phone if they fail.
+2. **Screen checks** (`e2e/web/checks.py`, ~1 min after a web build): click through the web build
+   with mocked data and assert behaviour (day view, arrows, Flow mode, steps, drag saves order,
+   task screen, Settings, version). Run for any UI change; add a check for new screens/behaviour.
+   **Database checks** (`e2e/db-rules.mjs`, needs the test account): access rules as
+   `tester@example.com`. Add a check for every migration that touches tables or policies.
+   Both run on every push in `checks.yml` (with typecheck, lint and logic tests); see results with
+   `gh run list --workflow checks.yml` and `gh run view <id> --log`.
+3. **iPhone gesture tests** (`ios-sim-test.yml`, ~40 min): run automatically on pushes that touch
+   drag/swipe/sheet code, native deps or app config (see its `paths`), or by hand with
+   `gh workflow run ios-sim-test.yml --ref <branch>`. Add a test in `e2e/ios/Tests` for new gestures.
+   Don't wait on it for unrelated changes.
+
+Tell the owner in a line which layers ran and passed.
+
 ## Seeing the app (cloud agents)
 
 Two ways, both with fake data only (the repo is public, and stays public by the owner's choice):
