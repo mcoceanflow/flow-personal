@@ -47,8 +47,14 @@ jobs:
       - name: Generate the iOS project
         run: npx expo prebuild --platform ios --no-install
 
-      - name: Install pods
-        run: cd ios && pod install
+      - name: Install pods (retries: React Native's download server sometimes stalls)
+        run: |
+          cd ios
+          for attempt in 1 2 3; do
+            pod install && exit 0
+            echo "pod install failed (attempt $attempt), retrying in 20s"; sleep 20
+          done
+          exit 1
 
       - name: Build Flow for the simulator
         run: |
