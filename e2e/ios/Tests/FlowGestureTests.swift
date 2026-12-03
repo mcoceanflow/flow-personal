@@ -14,8 +14,13 @@ final class FlowGestureTests: XCTestCase {
 
     // MARK: helpers
 
+    /// A row or label by its visible text. Tappable rows fold their text into one label, e.g.
+    /// `Complete "Alpha", Alpha` or `Practice guitar: 0% done. Show steps, Practice guitar, ...`.
     func text(_ label: String) -> XCUIElement {
-        app.staticTexts.matching(NSPredicate(format: "label == %@", label)).firstMatch
+        let p = NSPredicate(
+            format: "label == %@ OR label ENDSWITH %@ OR label CONTAINS %@",
+            label, ", \(label)", ", \(label), ")
+        return app.descendants(matching: .any).matching(p).firstMatch
     }
 
     func shot(_ name: String) {
@@ -105,7 +110,7 @@ final class FlowGestureTests: XCTestCase {
         start.press(forDuration: 0.8, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.4)
         sleep(1)
         shot("3b-after-dragging-step-on-sheet")
-        XCTAssertTrue(app.buttons["Done"].exists || text("Done").exists, "The sheet closed instead of moving the step")
+        XCTAssertTrue(text("Done").exists, "The sheet closed instead of moving the step")
         let moved = app.buttons.matching(NSPredicate(format: "label == %@", firstLabel)).firstMatch
         XCTAssertGreaterThan(moved.frame.midY, firstY + 5, "The step didn't move down")
         XCTAssertNotEqual(removes.element(boundBy: 0).label, firstLabel, "The first step is still first")
