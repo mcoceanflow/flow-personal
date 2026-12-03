@@ -153,6 +153,8 @@ export function buildDay(tasks: Task[], completions: Completion[], day: string, 
       ? recurringEntry(task, task.recurrence, ticks.get(task.id) ?? [], day, isFuture)
       : oneOffEntry(task, day, isToday, isFuture);
     if (!entry) continue;
+    // Stopped repeating: gone from that day on, except ticks already made (they're history).
+    if (task.recurrence && task.ended_on && day >= task.ended_on && !entry.done) continue;
     const subs = (children.get(task.id) ?? []).sort((a, b) => positionOf(a) - positionOf(b));
     entry.subtasks = subs.map((sub) => ({
       task: sub,

@@ -94,6 +94,18 @@ export default function TaskDetail() {
     updateTask(task.id, patch);
   };
 
+  const ended = repeating && Boolean(task.ended_on);
+  const stopRepeating = () => {
+    updateTask(task.id, { ended_on: today() });
+    router.back();
+  };
+  const resume = () => updateTask(task.id, { ended_on: null });
+  const endedLabel = (() => {
+    if (!task.ended_on) return '';
+    const label = formatDay(task.ended_on);
+    return label === 'Today' || label === 'Yesterday' ? label.toLowerCase() : `on ${label}`;
+  })();
+
   const confirmDelete = () => {
     const doDelete = () => {
       deleted.current = true;
@@ -102,6 +114,18 @@ export default function TaskDetail() {
     };
     if (Platform.OS === 'web') {
       doDelete();
+      return;
+    }
+    if (repeating && !ended) {
+      Alert.alert(
+        'Delete task?',
+        `"${task.title}" and all its past check-ins will be removed. To keep them for stats, stop repeating instead.`,
+        [
+          { text: 'Stop repeating', onPress: stopRepeating },
+          { text: 'Delete with history', style: 'destructive', onPress: doDelete },
+          { text: 'Cancel', style: 'cancel' },
+        ],
+      );
       return;
     }
     const what = repeating
@@ -217,6 +241,25 @@ export default function TaskDetail() {
             </Text>
           </Pressable>
 
+          {repeating && !isStep && (
+            <View style={styles.endBlock}>
+              {ended ? (
+                <>
+                  <Text style={[styles.endNote, { color: theme.textMuted }]}>
+                    Stopped repeating {endedLabel}. Past check-ins are kept.
+                  </Text>
+                  <Pressable onPress={resume} style={styles.secondaryBtn}>
+                    <Text style={{ color: theme.accent, fontSize: 16 }}>Resume repeating</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <Pressable onPress={stopRepeating} style={styles.secondaryBtn}>
+                  <Text style={{ color: theme.accent, fontSize: 16 }}>Stop repeating</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
+
           <Pressable onPress={confirmDelete} style={styles.deleteBtn}>
             <Text style={{ color: theme.danger, fontSize: 16 }}>Delete task</Text>
           </Pressable>
@@ -247,4 +290,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   deleteBtn: { alignItems: 'center', padding: spacing.md },
+  endBlock: { alignItems: 'center', gap: spacing.xs },
+  endNote: { fontSize: 14, textAlign: 'center' },
+  secondaryBtn: { alignItems: 'center', padding: spacing.sm },
 });

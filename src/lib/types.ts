@@ -15,6 +15,8 @@ export type Task = {
   position?: number | null;
   /** How the task repeats; null/missing = a one-off task. See lib/recurrence.ts. */
   recurrence?: Recurrence | null;
+  /** For repeating tasks: the day it stopped repeating (hidden from then on, history kept). */
+  ended_on?: string | null;
   /** Set on subtasks: the task this belongs to (see migration 0006). */
   parent_id?: string | null;
   created_at: string;
@@ -22,7 +24,7 @@ export type Task = {
 };
 
 export type TaskPatch = Partial<
-  Pick<Task, 'title' | 'notes' | 'due_date' | 'completed_at' | 'position' | 'recurrence'>
+  Pick<Task, 'title' | 'notes' | 'due_date' | 'completed_at' | 'position' | 'recurrence' | 'ended_on'>
 >;
 
 /** One tick of a repeating task, counted toward `day`. */

@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -99,6 +100,7 @@ function DayScreen() {
     setRecurringDone,
     toggleSubtask,
     setParentDone,
+    updateTask,
     deleteTask,
   } = useTasks();
   // Parents whose steps are showing.
@@ -151,6 +153,36 @@ function DayScreen() {
     [toggleTask, setRecurringDone, setParentDone, parentIds, day, doneIds],
   );
   const onToggleSub = useCallback((sub: Task) => toggleSubtask(sub, day), [toggleSubtask, day]);
+
+  // Swiping away a repeating task that has check-ins asks first, so history isn't lost by accident.
+  const withHistory = useMemo(() => new Set(completions.map((c) => c.task_id)), [completions]);
+  const askBeforeDelete = useCallback(
+    (task: Task) => {
+      if (!task.recurrence) return undefined;
+      const ids = [task.id, ...tasks.filter((t) => t.parent_id === task.id).map((t) => t.id)];
+      if (!ids.some((id) => withHistory.has(id))) return undefined;
+      return () =>
+        new Promise<'delete' | 'keep'>((resolve) => {
+          Alert.alert(
+            `"${task.title}" has history`,
+            'Stop repeating keeps your past check-ins for stats. Deleting removes the task and its history.',
+            [
+              {
+                text: 'Stop repeating',
+                onPress: () => {
+                  updateTask(task.id, { ended_on: today() });
+                  resolve('keep');
+                },
+              },
+              { text: 'Delete with history', style: 'destructive', onPress: () => resolve('delete') },
+              { text: 'Cancel', style: 'cancel', onPress: () => resolve('keep') },
+            ],
+            { cancelable: true, onDismiss: () => resolve('keep') },
+          );
+        });
+    },
+    [tasks, withHistory, updateTask],
+  );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -283,6 +315,7 @@ function DayScreen() {
                   onDelete={deleteTask}
                   expanded={expanded.has(item.id)}
                   onExpand={toggleExpanded}
+                  askBeforeDelete={askBeforeDelete}
                 />
               ) : (
                 <EntryBlock
@@ -292,6 +325,7 @@ function DayScreen() {
                   onDelete={deleteTask}
                   expanded={expanded.has(item.id)}
                   onExpand={toggleExpanded}
+                  askBeforeDelete={askBeforeDelete}
                 />
               )
             }
@@ -312,6 +346,8 @@ type EntryBlockProps = {
   onDelete: (id: string) => void;
   expanded: boolean;
   onExpand: (id: string) => void;
+  /** For repeating tasks with history: asks before a swipe deletes them. */
+  askBeforeDelete?: (task: Task) => (() => Promise<'delete' | 'keep'>) | undefined;
   /** Wraps the task row (not its steps) in a press-and-hold drag handle. */
   wrapHandle?: (row: ReactElement) => ReactElement;
 };
@@ -324,6 +360,7 @@ function EntryBlock({
   onDelete,
   expanded,
   onExpand,
+  askBeforeDelete,
   wrapHandle,
 }: EntryBlockProps) {
   const subs = entry.subtasks;
@@ -331,7 +368,11 @@ function EntryBlock({
   const progress = isParent ? subs.filter((s) => s.done).length / subs.length : undefined;
   const row = (
     <View>
-      <SwipeToDelete label={entry.task.title} onDelete={() => onDelete(entry.id)}>
+      <SwipeToDelete
+        label={entry.task.title}
+        onDelete={() => onDelete(entry.id)}
+        confirm={askBeforeDelete?.(entry.task)}
+      >
         <TaskRow
           task={entry.task}
           done={entry.done}

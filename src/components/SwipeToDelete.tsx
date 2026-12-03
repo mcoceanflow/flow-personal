@@ -36,6 +36,7 @@ class SwipeController {
   private pastThreshold = false;
   private fullSwipe = 200;
   private onDelete: () => void = () => {};
+  private confirm: (() => Promise<'delete' | 'keep'>) | undefined;
 
   constructor() {
     this.responder = PanResponder.create({
@@ -75,9 +76,10 @@ class SwipeController {
     return this.offset !== 0;
   }
 
-  update(fullSwipe: number, onDelete: () => void) {
+  update(fullSwipe: number, onDelete: () => void, confirm?: () => Promise<'delete' | 'keep'>) {
     this.fullSwipe = fullSwipe;
     this.onDelete = onDelete;
+    this.confirm = confirm;
   }
 
   private settle(to: number) {
@@ -95,7 +97,16 @@ class SwipeController {
     if (openRow.current === this) openRow.current = null;
   }
 
-  remove() {
+  async remove() {
+    if (this.confirm) {
+      // Hold the row open while the question is up; only slide it away if they choose Delete.
+      this.settle(-ACTION_WIDTH);
+      const choice = await this.confirm();
+      if (choice !== 'delete') {
+        this.close();
+        return;
+      }
+    }
     haptic('done');
     if (openRow.current === this) openRow.current = null;
     Animated.timing(this.translateX, {
@@ -116,6 +127,11 @@ class SwipeController {
 type Props = {
   children: ReactNode;
   onDelete: () => void;
+  /**
+   * Optional question before deleting (e.g. "Stop repeating or delete history?"). Resolve
+   * 'delete' to go ahead, 'keep' to close the row.
+   */
+  confirm?: () => Promise<'delete' | 'keep'>;
   /** Used for the accessibility label, e.g. the task title. */
   label: string;
 };
@@ -125,14 +141,14 @@ type Props = {
  * dragging past halfway to delete in one motion. Built on PanResponder + Animated
  * (no native modules), so it ships over the air.
  */
-export function SwipeToDelete({ children, onDelete, label }: Props) {
+export function SwipeToDelete({ children, onDelete, confirm, label }: Props) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const [swipe] = useState(() => new SwipeController());
 
   useEffect(() => {
-    swipe.update(width * 0.5, onDelete);
-  }, [swipe, width, onDelete]);
+    swipe.update(width * 0.5, onDelete, confirm);
+  }, [swipe, width, onDelete, confirm]);
   useEffect(() => () => swipe.detach(), [swipe]);
 
   // The red area stretches as you drag, like Mail.
