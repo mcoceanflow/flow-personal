@@ -51,6 +51,8 @@ mark(1024, 0.78, WHITE, BLUE).convert("RGB").save(f"{OUT}/icon.png")
 mark(1024, 0.56, WHITE).save(f"{OUT}/android-icon-foreground.png")
 Image.new("RGB", (1024, 1024), BLUE).save(f"{OUT}/android-icon-background.png")
 mark(1024, 0.56, WHITE).save(f"{OUT}/android-icon-monochrome.png")
+# Splash screen: white mark on transparent, shown on blue (app.json, expo-splash-screen)
+mark(1024, 0.92, WHITE).save(f"{OUT}/splash-icon.png")
 # Web favicon
 mark(48, 0.86, WHITE, BLUE).convert("RGB").save(f"{OUT}/favicon.png")
 print("ok")
