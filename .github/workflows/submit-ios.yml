@@ -1,0 +1,35 @@
+# Manual only: send an iOS build that's already finished on Expo to TestFlight, without
+# rebuilding. Use it when "Build iOS for TestFlight" built fine but the send step failed.
+# Run it from GitHub -> Actions -> "Submit iOS build to TestFlight" -> Run workflow,
+# pasting the build ID (the last part of the build's expo.dev link).
+name: Submit iOS build to TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_id:
+        description: EAS build ID to send
+        required: true
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      - name: Send to TestFlight
+        run: eas submit --platform ios --profile production --id "${{ inputs.build_id }}" --non-interactive --wait

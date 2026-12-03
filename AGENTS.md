@@ -62,7 +62,9 @@ goals, fitness, food, relationships and memories, and later healthy social featu
 - Distribution: EAS Build → TestFlight on the owner's iPhone. Every push to `main` auto-publishes an
   `eas update` via GitHub Actions after typecheck + lint, and the owner tests on his phone right away,
   so keep `main` working. Put multi-step features on a branch and merge when done. When a change needs
-  a new native build, say so clearly (he runs the manual "Build iOS for TestFlight" workflow).
+  a new native build, say so clearly. Agents can start it themselves (`gh workflow run build-ios.yml`);
+  the build runs on EAS (~20-30 min) and auto-submits to TestFlight (ascAppId is in eas.json). If only
+  the submit fails, run "Submit iOS build to TestFlight" (`submit-ios.yml`) with the EAS build ID.
 - Versions: bump `APP_VERSION` in `src/lib/version.ts` with every change pushed to `main` (patch for
   fixes, minor for a new phase) and tell the owner the new number; he checks it in Settings to confirm
   the update arrived. Never change `version` in `app.json` except alongside a new TestFlight build: the
