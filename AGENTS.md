@@ -101,7 +101,19 @@ judgment. Act like a trusted senior engineer and product partner, not an order-t
 
 ## Seeing the app (cloud agents)
 
-There's no iPhone simulator in the cloud (it needs a Mac), so check layout with the web build:
-`scripts/preview.py` opens it at iPhone size with fake tasks and saves screenshots (see the file's
-header for the two commands). Look at the screenshots before handing a UI change to the owner; he
-still tests feel and gestures on his phone.
+Two ways, both with fake data only (the repo is public, and stays public by the owner's choice):
+
+- **Web preview (fast, layout):** `scripts/preview.py` opens the web build at iPhone size with
+  mocked tasks and saves screenshots (see its header for the two commands). Use it for any UI change.
+- **iPhone simulator (slow, ~35-40 min, real iOS touch handling):** `gh workflow run ios-sim-test.yml
+  --ref <branch>` builds Flow for the simulator on GitHub's free Mac runner, resets the test account
+  (`tester@example.com`, fake tasks from `e2e/seed.mjs`), and runs the XCUITest gestures in
+  `e2e/ios/Tests` (press-hold-drag on the day list, steps, the task sheet, edge auto-scroll). Results
+  are force-pushed to the `e2e-results` branch (`SUMMARY.txt`, `test-log.txt`, `shots/*.png`): read
+  them with `git fetch origin e2e-results && git archive FETCH_HEAD | tar -x -C <dir>` (artifact
+  downloads are blocked from cloud sessions). Use it for anything involving gestures, sheets or
+  native behaviour; the web preview can't reproduce those. Rows are matched by text inside their
+  combined accessibility label (e.g. `Complete "Alpha", Alpha`). The screen recording is unreliable;
+  rely on the screenshots. Known open item: the auto-scroll test has passed once and failed once.
+
+The owner still tests feel and gestures on his phone.
