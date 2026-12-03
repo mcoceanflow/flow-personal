@@ -92,7 +92,7 @@ jobs:
         if: env.TEST_USER_PASSWORD != ''
         run: |
           mkdir -p artifacts/shots
-          xcrun simctl io "$UDID" recordVideo --codec=h264 --force artifacts/flow-tests.mp4 &
+          xcrun simctl io "$UDID" recordVideo --force artifacts/flow-tests.mov &
           echo $! > recorder.pid
           sleep 2
           set +e
@@ -117,7 +117,7 @@ jobs:
         if: always() && env.TEST_USER_PASSWORD != ''
         run: |
           mkdir -p /tmp/results && cp -R artifacts/shots /tmp/results/ 2>/dev/null || true
-          cp artifacts/flow-tests.mp4 artifacts/test-log.txt /tmp/results/ 2>/dev/null || true
+          cp artifacts/flow-tests.mov artifacts/test-log.txt /tmp/results/ 2>/dev/null || true
           {
             echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             echo "Commit: $GITHUB_SHA"

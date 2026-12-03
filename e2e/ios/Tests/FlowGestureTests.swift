@@ -38,9 +38,18 @@ final class FlowGestureTests: XCTestCase {
         let password = app.secureTextFields.matching(NSPredicate(format: "placeholderValue == 'Password'")).firstMatch
         password.tap()
         password.typeText(env["TEST_USER_PASSWORD"] ?? "")
-        // The Sign in button reads as a button (its text is folded into it).
-        let button = app.buttons.matching(NSPredicate(format: "label == 'Sign in'")).firstMatch
-        if button.waitForExistence(timeout: 3) { button.tap() } else { text("Sign in").tap() }
+        // Find "Sign in" whatever kind of element iOS reports it as; if it's hidden behind the
+        // keyboard or not found, the Return key submits the form too.
+        let signIn = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Sign in'")).firstMatch
+        if signIn.waitForExistence(timeout: 3) && signIn.isHittable {
+            signIn.tap()
+        } else {
+            password.typeText("\n")
+        }
+        if !text("Alpha").waitForExistence(timeout: 20) {
+            print("SCREEN AFTER SIGN-IN:\n\(app.debugDescription)")
+            shot("0-sign-in-failed")
+        }
     }
 
     /// Press and hold `element` for `hold` seconds, then drag slowly to `target` and hold there.
