@@ -2,7 +2,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import type { Task } from '@/lib/types';
-import { ReorderRow, useReorderPress } from './Reorder';
+import { ReorderHandle, ReorderRow, useTapUnlessDragged } from './Reorder';
 import { radius, spacing, useTheme } from '@/theme';
 
 type Props = {
@@ -22,7 +22,12 @@ export function Subtasks({ parent, subtasks, onToggle }: Props) {
     <View style={[styles.panel, { backgroundColor: theme.surface }]}>
       {subtasks.map(({ task, done }, index) => (
         <ReorderRow key={task.id} id={task.id} sectionKey={sectionKey} index={index}>
-          <StepRow task={task} done={done} onToggle={onToggle} press={{ sectionKey, index, items }} />
+          {/* Steps sit flush, so no gap between rows. */}
+          <ReorderHandle id={task.id} sectionKey={sectionKey} index={index} items={items} gap={0}>
+            <View>
+              <StepRow task={task} done={done} onToggle={onToggle} />
+            </View>
+          </ReorderHandle>
         </ReorderRow>
       ))}
       <Pressable onPress={() => open(parent.id)} hitSlop={8} style={styles.edit}>
@@ -38,20 +43,13 @@ type StepRowProps = {
   task: Task;
   done: boolean;
   onToggle: (sub: Task) => void;
-  press: { sectionKey: string; index: number; items: { id: string; group: string; task: Task }[] };
 };
 
-function StepRow({ task, done, onToggle, press }: StepRowProps) {
+function StepRow({ task, done, onToggle }: StepRowProps) {
   const theme = useTheme();
-  const reorder = useReorderPress(task.id, press.sectionKey, press.index, press.items, 0); // steps sit flush
+  const openStep = useTapUnlessDragged(() => open(task.id));
   return (
-    <Pressable
-      onPress={() => open(task.id)}
-      onLongPress={reorder.onLongPress}
-      onPressOut={reorder.onPressOut}
-      delayLongPress={350}
-      style={[styles.row, { backgroundColor: theme.surface }]}
-    >
+    <Pressable onPress={openStep} style={[styles.row, { backgroundColor: theme.surface }]}>
       <Pressable
         onPress={() => {
           if (Platform.OS !== 'web') {

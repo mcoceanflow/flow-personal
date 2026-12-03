@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { TasksProvider } from '@/providers/TasksProvider';
 import { SettingsProvider } from '@/providers/SettingsProvider';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useTheme } from '@/theme';
 
 function RootStack() {
@@ -13,7 +14,9 @@ function RootStack() {
 
   if (loading) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.background }}>
+      <View
+        style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.background }}
+      >
         <ActivityIndicator color={theme.accent} />
       </View>
     );
@@ -49,13 +52,15 @@ function SessionScopedProviders({ children }: PropsWithChildren) {
 
 export default function RootLayout() {
   return (
-    <SettingsProvider>
-      <AuthProvider>
-        <SessionScopedProviders>
-          <StatusBar style="auto" />
-          <RootStack />
-        </SessionScopedProviders>
-      </AuthProvider>
-    </SettingsProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SettingsProvider>
+        <AuthProvider>
+          <SessionScopedProviders>
+            <StatusBar style="auto" />
+            <RootStack />
+          </SessionScopedProviders>
+        </AuthProvider>
+      </SettingsProvider>
+    </GestureHandlerRootView>
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -19,13 +19,7 @@ import { TaskRow } from '@/components/TaskRow';
 import { SwipeToDelete } from '@/components/SwipeToDelete';
 import { QuickAdd } from '@/components/QuickAdd';
 import { Subtasks } from '@/components/Subtasks';
-import {
-  ReorderCell,
-  ReorderProvider,
-  ReorderRow,
-  useIsDragging,
-  useReorderPress,
-} from '@/components/Reorder';
+import { ReorderCell, ReorderProvider, ReorderRow, useIsDragging, ReorderHandle } from '@/components/Reorder';
 import { positionOf, type Task } from '@/lib/types';
 import { buildDay, type Entry, type Section } from '@/lib/dayView';
 import type { ReorderItem } from '@/components/Reorder';
@@ -309,8 +303,8 @@ type EntryBlockProps = {
   onDelete: (id: string) => void;
   expanded: boolean;
   onExpand: (id: string) => void;
-  onLongPress?: () => void;
-  onPressOut?: () => void;
+  /** Wraps the task row (not its steps) in a press-and-hold drag handle. */
+  wrapHandle?: (row: ReactElement) => ReactElement;
 };
 
 /** A task row, plus its steps underneath when it's a parent that's been tapped open. */
@@ -321,13 +315,12 @@ function EntryBlock({
   onDelete,
   expanded,
   onExpand,
-  onLongPress,
-  onPressOut,
+  wrapHandle,
 }: EntryBlockProps) {
   const subs = entry.subtasks;
   const isParent = subs.length > 0;
   const progress = isParent ? subs.filter((s) => s.done).length / subs.length : undefined;
-  return (
+  const row = (
     <View>
       <SwipeToDelete label={entry.task.title} onDelete={() => onDelete(entry.id)}>
         <TaskRow
@@ -339,25 +332,35 @@ function EntryBlock({
           progress={progress}
           expanded={expanded}
           onPress={isParent ? () => onExpand(entry.id) : undefined}
-          onLongPress={onLongPress}
-          onPressOut={onPressOut}
         />
       </SwipeToDelete>
+    </View>
+  );
+  return (
+    <View>
+      {wrapHandle ? wrapHandle(row) : row}
       {isParent && expanded && <Subtasks parent={entry.task} subtasks={subs} onToggle={onToggleSub} />}
     </View>
   );
 }
 
-type ReorderableTaskProps = Omit<EntryBlockProps, 'onLongPress' | 'onPressOut'> & {
+type ReorderableTaskProps = Omit<EntryBlockProps, 'wrapHandle'> & {
   index: number;
   section: Section;
 };
 
 function ReorderableTask({ index, section, ...block }: ReorderableTaskProps) {
-  const press = useReorderPress(block.entry.id, section.key, index, section.data);
+  const id = block.entry.id;
   return (
-    <ReorderRow id={block.entry.id} sectionKey={section.key} index={index}>
-      <EntryBlock {...block} onLongPress={press.onLongPress} onPressOut={press.onPressOut} />
+    <ReorderRow id={id} sectionKey={section.key} index={index}>
+      <EntryBlock
+        {...block}
+        wrapHandle={(row) => (
+          <ReorderHandle id={id} sectionKey={section.key} index={index} items={section.data}>
+            {row}
+          </ReorderHandle>
+        )}
+      />
     </ReorderRow>
   );
 }

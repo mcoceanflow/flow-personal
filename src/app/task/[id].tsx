@@ -5,6 +5,7 @@ import { useTasks } from '@/providers/TasksProvider';
 import { DueDatePicker } from '@/components/DueDatePicker';
 import { RepeatPicker } from '@/components/RepeatPicker';
 import { StepsEditor } from '@/components/StepsEditor';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import {
   HoldSheetWhileDragging,
   ReorderProvider,
@@ -118,107 +119,110 @@ export default function TaskDetail() {
   ];
 
   return (
-    <ReorderProvider onMove={moveStep}>
-      <HoldSheetWhileDragging />
-      <ReorderScrollView
-        style={{ backgroundColor: theme.background }}
-        contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Stack.Screen
-          options={{
-            headerRight: () => (
-              <Pressable onPress={() => router.back()} hitSlop={12}>
-                <Text style={{ color: theme.accent, fontSize: 16, fontWeight: '600' }}>Done</Text>
-              </Pressable>
-            ),
-          }}
-        />
-
-        <TextInput
-          value={title}
-          onChangeText={setTitle}
-          onBlur={saveText}
-          placeholder="Task"
-          placeholderTextColor={theme.textMuted}
-          multiline
-          style={[fieldStyle, styles.titleField]}
-        />
-
-        <TextInput
-          value={notes}
-          onChangeText={setNotes}
-          onBlur={saveText}
-          placeholder="Notes"
-          placeholderTextColor={theme.textMuted}
-          multiline
-          style={[fieldStyle, styles.notesField]}
-        />
-
-        {isStep ? (
-          <Pressable
-            onPress={() => parent && router.replace({ pathname: '/task/[id]', params: { id: parent.id } })}
-            style={styles.section}
-          >
-            <Text style={[styles.label, { color: theme.textMuted }]}>Step of</Text>
-            <Text style={{ color: theme.accent, fontSize: 16 }}>{parent?.title ?? 'another task'}</Text>
-          </Pressable>
-        ) : (
-          <>
-            <View style={styles.section}>
-              <Text style={[styles.label, { color: theme.textMuted }]}>
-                Steps{steps.length ? ` · ${steps.filter((s) => s.done).length} of ${steps.length} done` : ''}
-              </Text>
-              <StepsEditor
-                steps={steps}
-                onToggle={(step) => toggleSubtask(step, today())}
-                onAdd={(title) => addTask(title, null, task.id)}
-                onRemove={removeStep}
-              />
-            </View>
-            <View style={styles.section}>
-              <Text style={[styles.label, { color: theme.textMuted }]}>
-                {repeating ? 'Starts' : 'Due'} · {task.due_date ? formatDay(task.due_date) : 'Someday'}
-              </Text>
-              <DueDatePicker
-                value={task.due_date}
-                onChange={(day) => updateTask(task.id, { due_date: day })}
-                showCalendar
-              />
-            </View>
-
-            <View style={styles.section}>
-              <Text style={[styles.label, { color: theme.textMuted }]}>
-                Repeat{task.recurrence ? ` · ${describeRecurrence(task.recurrence, task.due_date)}` : ''}
-              </Text>
-              <RepeatPicker value={task.recurrence} onChange={setRepeat} />
-            </View>
-          </>
-        )}
-
-        <Pressable
-          onPress={toggle}
-          style={[
-            styles.button,
-            { backgroundColor: done ? theme.surface : theme.accent, borderColor: theme.accent },
-          ]}
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ReorderProvider onMove={moveStep}>
+        <HoldSheetWhileDragging />
+        <ReorderScrollView
+          style={{ backgroundColor: theme.background }}
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
         >
-          <Text style={{ color: done ? theme.accent : theme.accentText, fontWeight: '600', fontSize: 16 }}>
-            {repeating
-              ? done
-                ? 'Not done today'
-                : 'Mark done for today'
-              : done
-                ? 'Mark as not done'
-                : 'Mark as done'}
-          </Text>
-        </Pressable>
+          <Stack.Screen
+            options={{
+              headerRight: () => (
+                <Pressable onPress={() => router.back()} hitSlop={12}>
+                  <Text style={{ color: theme.accent, fontSize: 16, fontWeight: '600' }}>Done</Text>
+                </Pressable>
+              ),
+            }}
+          />
 
-        <Pressable onPress={confirmDelete} style={styles.deleteBtn}>
-          <Text style={{ color: theme.danger, fontSize: 16 }}>Delete task</Text>
-        </Pressable>
-      </ReorderScrollView>
-    </ReorderProvider>
+          <TextInput
+            value={title}
+            onChangeText={setTitle}
+            onBlur={saveText}
+            placeholder="Task"
+            placeholderTextColor={theme.textMuted}
+            multiline
+            style={[fieldStyle, styles.titleField]}
+          />
+
+          <TextInput
+            value={notes}
+            onChangeText={setNotes}
+            onBlur={saveText}
+            placeholder="Notes"
+            placeholderTextColor={theme.textMuted}
+            multiline
+            style={[fieldStyle, styles.notesField]}
+          />
+
+          {isStep ? (
+            <Pressable
+              onPress={() => parent && router.replace({ pathname: '/task/[id]', params: { id: parent.id } })}
+              style={styles.section}
+            >
+              <Text style={[styles.label, { color: theme.textMuted }]}>Step of</Text>
+              <Text style={{ color: theme.accent, fontSize: 16 }}>{parent?.title ?? 'another task'}</Text>
+            </Pressable>
+          ) : (
+            <>
+              <View style={styles.section}>
+                <Text style={[styles.label, { color: theme.textMuted }]}>
+                  Steps
+                  {steps.length ? ` · ${steps.filter((s) => s.done).length} of ${steps.length} done` : ''}
+                </Text>
+                <StepsEditor
+                  steps={steps}
+                  onToggle={(step) => toggleSubtask(step, today())}
+                  onAdd={(title) => addTask(title, null, task.id)}
+                  onRemove={removeStep}
+                />
+              </View>
+              <View style={styles.section}>
+                <Text style={[styles.label, { color: theme.textMuted }]}>
+                  {repeating ? 'Starts' : 'Due'} · {task.due_date ? formatDay(task.due_date) : 'Someday'}
+                </Text>
+                <DueDatePicker
+                  value={task.due_date}
+                  onChange={(day) => updateTask(task.id, { due_date: day })}
+                  showCalendar
+                />
+              </View>
+
+              <View style={styles.section}>
+                <Text style={[styles.label, { color: theme.textMuted }]}>
+                  Repeat{task.recurrence ? ` · ${describeRecurrence(task.recurrence, task.due_date)}` : ''}
+                </Text>
+                <RepeatPicker value={task.recurrence} onChange={setRepeat} />
+              </View>
+            </>
+          )}
+
+          <Pressable
+            onPress={toggle}
+            style={[
+              styles.button,
+              { backgroundColor: done ? theme.surface : theme.accent, borderColor: theme.accent },
+            ]}
+          >
+            <Text style={{ color: done ? theme.accent : theme.accentText, fontWeight: '600', fontSize: 16 }}>
+              {repeating
+                ? done
+                  ? 'Not done today'
+                  : 'Mark done for today'
+                : done
+                  ? 'Mark as not done'
+                  : 'Mark as done'}
+            </Text>
+          </Pressable>
+
+          <Pressable onPress={confirmDelete} style={styles.deleteBtn}>
+            <Text style={{ color: theme.danger, fontSize: 16 }}>Delete task</Text>
+          </Pressable>
+        </ReorderScrollView>
+      </ReorderProvider>
+    </GestureHandlerRootView>
   );
 }
 

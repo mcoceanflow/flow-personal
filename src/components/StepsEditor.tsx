@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import type { Task } from '@/lib/types';
-import { ReorderRow, useReorderPress } from './Reorder';
+import { ReorderHandle, ReorderRow, useTapUnlessDragged } from './Reorder';
 import { radius, spacing, useTheme } from '@/theme';
 
 type Props = {
@@ -67,7 +67,9 @@ type StepItemProps = {
 function StepItem({ task, done, index, steps, onToggle, onRemove }: StepItemProps) {
   const theme = useTheme();
   const items = steps.map((s) => ({ id: s.task.id, group: 'steps', task: s.task }));
-  const reorder = useReorderPress(task.id, 'steps', index, items, 0); // rows sit flush
+  const openStep = useTapUnlessDragged(() =>
+    router.push({ pathname: '/task/[id]', params: { id: task.id } }),
+  );
   return (
     // Solid background so the floating copy looks the same while dragging.
     <View style={[styles.row, { borderBottomColor: theme.border, backgroundColor: theme.surface }]}>
@@ -86,20 +88,17 @@ function StepItem({ task, done, index, steps, onToggle, onRemove }: StepItemProp
       >
         {done && <Text style={[styles.checkMark, { color: theme.accentText }]}>✓</Text>}
       </Pressable>
-      <Pressable
-        style={styles.titleWrap}
-        onPress={() => router.push({ pathname: '/task/[id]', params: { id: task.id } })}
-        onLongPress={reorder.onLongPress}
-        onPressOut={reorder.onPressOut}
-        delayLongPress={350}
-      >
-        <Text
-          numberOfLines={2}
-          style={[styles.title, { color: done ? theme.textMuted : theme.text }, done && styles.titleDone]}
-        >
-          {task.title}
-        </Text>
-      </Pressable>
+      {/* Press and hold the title to drag (rows sit flush, so no gap). */}
+      <ReorderHandle id={task.id} sectionKey="steps" index={index} items={items} gap={0}>
+        <Pressable style={styles.titleWrap} onPress={openStep}>
+          <Text
+            numberOfLines={2}
+            style={[styles.title, { color: done ? theme.textMuted : theme.text }, done && styles.titleDone]}
+          >
+            {task.title}
+          </Text>
+        </Pressable>
+      </ReorderHandle>
       <Pressable onPress={() => onRemove(task)} hitSlop={10} accessibilityLabel={`Remove "${task.title}"`}>
         <Text style={[styles.remove, { color: theme.textMuted }]}>✕</Text>
       </Pressable>

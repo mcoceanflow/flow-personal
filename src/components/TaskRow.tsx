@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import type { Task } from '@/lib/types';
 import { ProgressPie } from './ProgressPie';
+import { useTapUnlessDragged } from './Reorder';
 import { radius, spacing, useTheme } from '@/theme';
 
 type Props = {
@@ -40,6 +41,7 @@ function TaskRowBase({
   const theme = useTheme();
   const isParent = progress !== undefined;
   const open = () => router.push({ pathname: '/task/[id]', params: { id: task.id } });
+  const handlePress = useTapUnlessDragged(onPress ?? open);
 
   const toggle = () => {
     if (Platform.OS !== 'web') {
@@ -50,7 +52,7 @@ function TaskRowBase({
 
   return (
     <Pressable
-      onPress={onPress ?? open}
+      onPress={handlePress}
       onLongPress={onLongPress}
       onPressOut={onPressOut}
       delayLongPress={350}
@@ -58,7 +60,7 @@ function TaskRowBase({
     >
       {isParent && !done ? (
         <Pressable
-          onPress={onPress ?? open}
+          onPress={handlePress}
           hitSlop={12}
           accessibilityLabel={`${task.title}: ${Math.round((progress ?? 0) * 100)}% done. Show steps`}
         >
