@@ -18,7 +18,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 75
     permissions:
-      contents: read
+      contents: write # to publish results to the e2e-results branch
     env:
       # Public by design (the app ships them); row level security protects the data.
       EXPO_PUBLIC_SUPABASE_URL: https://razmepkfngtchtzbeadr.supabase.co
@@ -112,6 +112,22 @@ jobs:
         run: |
           echo "::error::Built fine, but tests skipped: add repo secrets TEST_USER_EMAIL and TEST_USER_PASSWORD (Settings > Secrets and variables > Actions)."
           exit 1
+
+      - name: Publish results to the e2e-results branch (readable with git)
+        if: always() && env.TEST_USER_PASSWORD != ''
+        run: |
+          mkdir -p /tmp/results && cp -R artifacts/shots /tmp/results/ 2>/dev/null || true
+          cp artifacts/flow-tests.mp4 artifacts/test-log.txt /tmp/results/ 2>/dev/null || true
+          {
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "Commit: $GITHUB_SHA"
+            grep -E "Test Case|error:|\*\* TEST" artifacts/test-log.txt || true
+          } > /tmp/results/SUMMARY.txt
+          cd /tmp/results
+          git init -q -b e2e-results
+          git -c user.name="github-actions" -c user.email="actions@github.com" add -A
+          git -c user.name="github-actions" -c user.email="actions@github.com" commit -q -m "iPhone simulator test results for $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" e2e-results
 
       - name: Save the video and screenshots
         if: always()
