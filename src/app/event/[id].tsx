@@ -1,0 +1,278 @@
+import { useMemo, useState } from 'react';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useEvents, type NewEvent } from '@/providers/EventsProvider';
+import { DateTimeField } from '@/components/DateTimeField';
+import { RepeatPicker } from '@/components/RepeatPicker';
+import { askScope } from '@/components/askScope';
+import { addMinutes, occurrenceOf, type EventRecurrence } from '@/lib/events';
+import { describeRecurrence, type Recurrence } from '@/lib/recurrence';
+import { today } from '@/lib/dates';
+import { radius, spacing, useTheme } from '@/theme';
+
+/** Default start for a new timed event: the next whole hour (6 PM if that's past 10 PM). */
+function nextHour(): string {
+  const h = new Date().getHours() + 1;
+  return `${String(h > 22 ? 18 : h).padStart(2, '0')}:00`;
+}
+
+/**
+ * Add or edit an event. `id` is "new" or the event's id; `date` is the day to add it on, or for
+ * an existing event, the day the occurrence being edited was originally scheduled.
+ */
+export default function EventScreen() {
+  const theme = useTheme();
+  const { id, date: dateParam } = useLocalSearchParams<{ id: string; date?: string }>();
+  const { events, exceptions, addEvent, updateEvent, deleteEvent, changeOccurrence, cancelOccurrence, changeFuture, deleteFuture } =
+    useEvents();
+  const isNew = id === 'new';
+  const event = isNew ? undefined : events.find((e) => e.id === id);
+  const occ = useMemo(
+    () => (event ? occurrenceOf(event, exceptions, dateParam ?? event.start_date) : null),
+    // Only on open: the form keeps its own copy while you edit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [event?.id],
+  );
+
+  const [title, setTitle] = useState(occ?.title ?? '');
+  const [location, setLocation] = useState(occ?.location ?? '');
+  const [notes, setNotes] = useState(occ?.notes ?? '');
+  const [date, setDate] = useState(occ?.date ?? dateParam ?? today());
+  const [allDay, setAllDay] = useState(occ ? !occ.start_time : false);
+  const [start, setStart] = useState(occ?.start_time ?? nextHour());
+  const [end, setEnd] = useState(occ?.end_time ?? addMinutes(occ?.start_time ?? nextHour(), 60));
+  const [repeat, setRepeat] = useState<EventRecurrence | null>(event?.recurrence ?? null);
+
+  if (!isNew && (!event || !occ)) {
+    return (
+      <View style={[styles.center, { backgroundColor: theme.background }]}>
+        <Stack.Screen options={{ title: 'Event' }} />
+        <Text style={{ color: theme.textMuted }}>This event no longer exists.</Text>
+      </View>
+    );
+  }
+
+  const fields = {
+    title: title.trim(),
+    date,
+    start_time: allDay ? null : start,
+    end_time: allDay ? null : end,
+    location: location.trim() || null,
+    notes: notes.trim() || null,
+  };
+  const asEvent: NewEvent = {
+    title: fields.title,
+    start_date: date,
+    start_time: fields.start_time,
+    end_time: fields.end_time,
+    location: fields.location,
+    notes: fields.notes,
+    recurrence: repeat,
+  };
+  const canSave = fields.title.length > 0;
+
+  const changedOccurrence =
+    occ &&
+    (fields.title !== occ.title ||
+      fields.date !== occ.date ||
+      fields.start_time !== occ.start_time ||
+      fields.end_time !== occ.end_time ||
+      fields.location !== occ.location ||
+      fields.notes !== occ.notes);
+  const changedRepeat = JSON.stringify(repeat) !== JSON.stringify(event?.recurrence ?? null);
+
+  const save = async () => {
+    if (!canSave) return;
+    if (isNew) {
+      addEvent(asEvent);
+      router.back();
+      return;
+    }
+    if (!event || !occ) return;
+    if (!event.recurrence) {
+      updateEvent(event.id, asEvent);
+      router.back();
+      return;
+    }
+    if (!changedOccurrence && !changedRepeat) {
+      router.back();
+      return;
+    }
+    // Changing how it repeats only makes sense from here on.
+    const scope = changedRepeat ? 'future' : await askScope('save', occ.title);
+    if (!scope) return;
+    if (scope === 'one') changeOccurrence(occ, fields);
+    else changeFuture(occ, asEvent);
+    router.back();
+  };
+
+  const remove = async () => {
+    if (!event || !occ) return;
+    if (event.recurrence) {
+      const scope = await askScope('delete', occ.title);
+      if (!scope) return;
+      if (scope === 'one') cancelOccurrence(occ);
+      else deleteFuture(occ);
+      router.back();
+      return;
+    }
+    const doDelete = () => {
+      deleteEvent(event.id);
+      router.back();
+    };
+    if (Platform.OS === 'web') return doDelete();
+    Alert.alert('Delete event?', `"${occ.title}" will be removed.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: doDelete },
+    ]);
+  };
+
+  const onStart = (t: string) => {
+    // Keep the same length when the start moves, as the iPhone Calendar does.
+    const [sh, sm] = start.split(':').map(Number);
+    const [eh, em] = end.split(':').map(Number);
+    const length = Math.max(0, eh * 60 + em - (sh * 60 + sm));
+    setStart(t);
+    setEnd(addMinutes(t, length || 60));
+  };
+  const onEnd = (t: string) => setEnd(t < start ? start : t);
+
+  const field = [styles.field, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.text }];
+  const rowBorder = { borderBottomColor: theme.border };
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: theme.background }}
+      contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
+    >
+      <Stack.Screen
+        options={{
+          title: isNew ? 'New event' : 'Event',
+          headerLeft: () => (
+            <Pressable onPress={() => router.back()} hitSlop={12}>
+              <Text style={{ color: theme.accent, fontSize: 16 }}>Cancel</Text>
+            </Pressable>
+          ),
+          headerRight: () => (
+            <Pressable onPress={save} disabled={!canSave} hitSlop={12} accessibilityLabel={isNew ? 'Add' : 'Save'}>
+              <Text style={{ color: theme.accent, fontSize: 16, fontWeight: '600', opacity: canSave ? 1 : 0.4 }}>
+                {isNew ? 'Add' : 'Save'}
+              </Text>
+            </Pressable>
+          ),
+        }}
+      />
+
+      <TextInput
+        value={title}
+        onChangeText={setTitle}
+        placeholder="Title"
+        placeholderTextColor={theme.textMuted}
+        autoFocus={isNew}
+        returnKeyType="done"
+        style={[field, styles.titleField]}
+        accessibilityLabel="Title"
+      />
+      <TextInput
+        value={location}
+        onChangeText={setLocation}
+        placeholder="Location (optional)"
+        placeholderTextColor={theme.textMuted}
+        returnKeyType="done"
+        style={field}
+        accessibilityLabel="Location"
+      />
+
+      <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={[styles.row, rowBorder]}>
+          <Text style={[styles.rowLabel, { color: theme.text }]}>Date</Text>
+          <DateTimeField mode="date" value={date} onChange={setDate} label="Date" />
+        </View>
+        <View style={[styles.row, allDay ? null : rowBorder]}>
+          <Text style={[styles.rowLabel, { color: theme.text }]}>All day</Text>
+          <Switch
+            value={allDay}
+            onValueChange={setAllDay}
+            trackColor={{ true: theme.accent }}
+            accessibilityLabel="All day"
+          />
+        </View>
+        {!allDay && (
+          <>
+            <View style={[styles.row, rowBorder]}>
+              <Text style={[styles.rowLabel, { color: theme.text }]}>Starts</Text>
+              <DateTimeField mode="time" value={start} onChange={onStart} label="Start time" />
+            </View>
+            <View style={styles.row}>
+              <Text style={[styles.rowLabel, { color: theme.text }]}>Ends</Text>
+              <DateTimeField key={`end-${start}`} mode="time" value={end} onChange={onEnd} label="End time" />
+            </View>
+          </>
+        )}
+      </View>
+
+      <View style={styles.section}>
+        <Text style={[styles.label, { color: theme.textMuted }]}>
+          Repeat{repeat ? ` · ${describeRecurrence(repeat, date)}` : ''}
+        </Text>
+        <RepeatPicker
+          value={repeat}
+          onChange={(r: Recurrence | null) => setRepeat(r as EventRecurrence | null)}
+          fixedDaysOnly
+        />
+        {occ?.repeating && (
+          <Text style={[styles.hint, { color: theme.textMuted }]}>
+            {occ.date !== occ.originalDate
+              ? 'This one was moved. Saving asks whether to change just this one or all future ones.'
+              : 'Saving asks whether to change just this one or all future ones.'}
+          </Text>
+        )}
+      </View>
+
+      <TextInput
+        value={notes}
+        onChangeText={setNotes}
+        placeholder="Notes"
+        placeholderTextColor={theme.textMuted}
+        multiline
+        style={[field, styles.notesField]}
+        accessibilityLabel="Notes"
+      />
+
+      {!isNew && (
+        <Pressable onPress={remove} style={styles.deleteBtn}>
+          <Text style={{ color: theme.danger, fontSize: 16 }}>Delete event</Text>
+        </Pressable>
+      )}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  container: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl * 2 },
+  field: {
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    fontSize: 16,
+  },
+  titleField: { fontSize: 18, fontWeight: '600' },
+  notesField: { minHeight: 100, textAlignVertical: 'top' },
+  card: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.lg },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 52,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'transparent',
+  },
+  rowLabel: { fontSize: 16 },
+  section: { gap: spacing.sm },
+  label: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6 },
+  hint: { fontSize: 13, lineHeight: 18 },
+  deleteBtn: { alignItems: 'center', padding: spacing.md },
+});

@@ -6,7 +6,7 @@ Build:  EXPO_OFFLINE=1 EXPO_PUBLIC_SUPABASE_URL=https://demo.supabase.co \
 Run:    python3 -I scripts/preview.py /tmp/flow-web /tmp/shots   (needs playwright + Chrome)
 
 Web is close to, not identical to, iOS: use it for layout and flow, and leave feel to the phone."""
-import json, sys, threading, functools, http.server, datetime, zoneinfo
+import json, re, sys, threading, functools, http.server, datetime, zoneinfo
 from playwright.sync_api import sync_playwright
 
 build, out = sys.argv[1], sys.argv[2]
@@ -47,6 +47,24 @@ completions = [
     dict(id='c2', user_id=uid, task_id=tasks[11]['id'], day=d(-1), completed_at=iso(-1, 7)),
     dict(id='c3', user_id=uid, task_id=tasks[12]['id'], day=d(0), completed_at=iso(0, 9)),  # scales done today
 ]
+def event(i, title, start, t=None, end=None, location=None, recurrence=None):
+    return dict(id=f'e{i}', user_id=uid, title=title, notes=None, location=location, start_date=start,
+                start_time=t, end_time=end, recurrence=recurrence, ended_on=None,
+                created_at=iso(-3, 9), updated_at=iso(-3, 9))
+weekly = {'kind': 'weekly', 'every': 1}
+events = [
+    event(1, 'Personal training', d(0), '18:00:00', '19:00:00', 'Gym', weekly),
+    event(2, 'Hamilton', d(9), '19:30:00', None, 'Orpheum'),
+    event(3, 'Guitar lesson', d(-6), '17:00:00', '18:00:00', None, weekly),
+    event(4, "Mom's birthday", d(4)),
+    event(5, 'Dentist', d(1), '09:30:00', '10:30:00', 'Main St Dental'),
+]
+event_exceptions = [
+    dict(id='x1', user_id=uid, event_id='e1', original_date=d(7), cancelled=False, date=d(8), start_time='18:00:00',
+         end_time='19:00:00', title='Personal training', location='Gym', notes=None, created_at=iso(-1, 9), updated_at=iso(-1, 9)),
+    dict(id='x2', user_id=uid, event_id='e3', original_date=d(1), cancelled=True, date=None, start_time=None,
+         end_time=None, title=None, location=None, notes=None, created_at=iso(-1, 9), updated_at=iso(-1, 9)),
+]
 session = dict(access_token='x', refresh_token='y', token_type='bearer', expires_in=3600,
                expires_at=int(now.timestamp()) + 86400,
                user=dict(id=uid, email='kevin@example.com', aud='authenticated', role='authenticated'))
@@ -57,7 +75,9 @@ with sync_playwright() as p:
                         timezone_id='America/Los_Angeles', color_scheme='light')
     ctx.add_init_script(f"localStorage.setItem('sb-demo-auth-token', {json.dumps(json.dumps(session))})")
     def rest(r):
-        rows = (completions if 'task_completions' in r.request.url else tasks) if r.request.method == 'GET' else []
+        u = r.request.url
+        rows = ((completions if 'task_completions' in u else event_exceptions if 'event_exceptions' in u
+                 else events if '/events' in u else tasks) if r.request.method == 'GET' else [])
         r.fulfill(status=200, json=rows, headers={'access-control-allow-origin': '*'})
     ctx.route('**/demo.supabase.co/rest/v1/**', rest)
     ctx.route('**/demo.supabase.co/auth/v1/**', lambda r: r.fulfill(status=200, json=session['user']))
@@ -106,6 +126,20 @@ with sync_playwright() as p:
     page.get_by_label('Back to today').click(); page.wait_for_timeout(300)
     page.get_by_role('button', name='Tap for Flow mode').click(); page.wait_for_timeout(400)
     page.screenshot(path=f'{out}/5-flow.png')
+
+    # Calendar tab: grid, list, tapping a day, a new event
+    page.get_by_role('tab', name=re.compile('Calendar')).click(); page.wait_for_timeout(1200)
+    page.screenshot(path=f'{out}/6-calendar.png')
+    page.get_by_test_id(f'day-{d(9)}').click(); page.wait_for_timeout(1200)
+    page.screenshot(path=f'{out}/6b-calendar-tapped.png')
+    page.mouse.move(200, 700); page.mouse.wheel(0, -2000); page.wait_for_timeout(1000)
+    page.screenshot(path=f'{out}/6c-calendar-scrolled-up.png')
+    page.get_by_label('Add event').click(); page.wait_for_timeout(900)
+    page.screenshot(path=f'{out}/7-new-event.png')
+    page.go_back(); page.wait_for_timeout(600)
+    page.get_by_text('Personal training').first.click(); page.wait_for_timeout(900)
+    page.screenshot(path=f'{out}/7b-edit-event.png')
+    page.set_viewport_size({'width': 393, 'height': 852})
     print('errors:', errors[:5])
     b.close()
 srv.shutdown()

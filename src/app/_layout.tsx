@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { TasksProvider } from '@/providers/TasksProvider';
+import { EventsProvider } from '@/providers/EventsProvider';
 import { SettingsProvider } from '@/providers/SettingsProvider';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useTheme } from '@/theme';
@@ -33,8 +34,9 @@ function RootStack() {
       }}
     >
       <Stack.Protected guard={!!session}>
-        <Stack.Screen name="index" options={{ title: 'Flow', headerShown: false }} />
+        <Stack.Screen name="(tabs)" options={{ title: 'Flow', headerShown: false }} />
         <Stack.Screen name="task/[id]" options={{ title: 'Task', presentation: 'modal' }} />
+        <Stack.Screen name="event/[id]" options={{ title: 'Event', presentation: 'modal' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings', presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
@@ -47,7 +49,12 @@ function RootStack() {
 function SessionScopedProviders({ children }: PropsWithChildren) {
   const { session } = useAuth();
   // Remount per user so no data leaks between accounts after sign-out.
-  return <TasksProvider key={session?.user.id ?? 'signed-out'}>{children}</TasksProvider>;
+  const key = session?.user.id ?? 'signed-out';
+  return (
+    <TasksProvider key={key}>
+      <EventsProvider key={key}>{children}</EventsProvider>
+    </TasksProvider>
+  );
 }
 
 export default function RootLayout() {

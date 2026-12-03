@@ -198,7 +198,7 @@ function DayScreen() {
   const { title, subtitle } = dayTitle(day);
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={[styles.flex, { backgroundColor: theme.background }]}>
+    <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: theme.background }]}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.topBar}>
           <View style={styles.topActions}>

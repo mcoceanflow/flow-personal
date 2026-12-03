@@ -1,0 +1,381 @@
+import { useCallback, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+  type ScrollViewInstance,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
+import { router } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
+import { useEvents } from '@/providers/EventsProvider';
+import { useSettings } from '@/providers/SettingsProvider';
+import { MonthGrid } from '@/components/MonthGrid';
+import { SwipeToDelete } from '@/components/SwipeToDelete';
+import { askScope } from '@/components/askScope';
+import {
+  addMonths,
+  agendaDays,
+  byDay,
+  dayAtOffset,
+  formatTimeRange,
+  monthEnd,
+  monthStart,
+  occurrencesBetween,
+  type Occurrence,
+} from '@/lib/events';
+import { formatDay, formatLongDay, fromDayString, today as getToday } from '@/lib/dates';
+import { radius, spacing, useTheme } from '@/theme';
+
+function tap() {
+  if (Platform.OS !== 'web') Haptics.selectionAsync();
+}
+
+/** "Today · Thursday, December 3" or "Saturday, December 12". */
+function dayHeader(day: string): string {
+  const rel = formatDay(day);
+  const long = formatLongDay(day);
+  return rel === 'Today' || rel === 'Tomorrow' || rel === 'Yesterday' ? `${rel} · ${long}` : long;
+}
+
+function monthTitle(month: string): string {
+  const d = fromDayString(month);
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString(undefined, { month: 'long', ...(sameYear ? {} : { year: 'numeric' }) });
+}
+
+export default function CalendarScreen() {
+  const theme = useTheme();
+  const { events, exceptions, loading, error, refresh, deleteEvent, cancelOccurrence, deleteFuture } = useEvents();
+  // The day rollover decides which day is "today"; re-render when it changes.
+  useSettings();
+  const today = getToday();
+
+  const [selected, setSelected] = useState(today);
+  const [viewMonth, setViewMonth] = useState(monthStart(today));
+  // An empty day that was tapped stays listed (so the list has somewhere to scroll to)
+  // until another day is tapped, so the list doesn't jump while scrolling away from it.
+  const [pinned, setPinned] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [listHeight, setListHeight] = useState(400);
+
+  // The list covers last month to six months ahead, stretched to any month you page to.
+  const from = useMemo(() => {
+    const base = addMonths(today, -1);
+    return viewMonth < base ? viewMonth : base;
+  }, [today, viewMonth]);
+  const to = useMemo(() => {
+    const base = monthEnd(addMonths(today, 6));
+    const end = monthEnd(viewMonth);
+    return end > base ? end : base;
+  }, [today, viewMonth]);
+
+  const occurrences = useMemo(
+    () => occurrencesBetween(events, exceptions, from, to),
+    [events, exceptions, from, to],
+  );
+  const days = useMemo(() => byDay(occurrences), [occurrences]);
+  const busy = useMemo(() => new Set(days.keys()), [days]);
+  const listed = useMemo(
+    () => agendaDays(days, pinned ? [today, pinned] : [today], from, to),
+    [days, pinned, today, from, to],
+  );
+
+  // Where each day's header sits in the list, for scrolling to a day and for following the scroll.
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const offsets = useRef(new Map<string, number>());
+  const pending = useRef<{ day: string; animated: boolean } | null>({ day: today, animated: false });
+  const ignoreScrollUntil = useRef(0);
+
+  const scrollTo = useCallback((day: string, animated: boolean) => {
+    const y = offsets.current.get(day);
+    if (y === undefined) {
+      pending.current = { day, animated };
+      return;
+    }
+    pending.current = null;
+    ignoreScrollUntil.current = Date.now() + (animated ? 700 : 150);
+    scrollRef.current?.scrollTo({ y, animated });
+  }, []);
+
+  const onSectionLayout = useCallback(
+    (day: string, e: LayoutChangeEvent) => {
+      offsets.current.set(day, e.nativeEvent.layout.y);
+      if (pending.current?.day === day) {
+        const { animated } = pending.current;
+        // Wait a frame so the sections around it have their final positions too.
+        requestAnimationFrame(() => scrollTo(day, animated));
+      }
+    },
+    [scrollTo],
+  );
+
+  const onScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (Date.now() < ignoreScrollUntil.current) return;
+      const y = e.nativeEvent.contentOffset.y;
+      const list = listed
+        .map((day) => ({ day, y: offsets.current.get(day) ?? Infinity }))
+        .filter((o) => o.y !== Infinity);
+      const day = dayAtOffset(list, y + 12);
+      if (!day || day === selected) return;
+      setSelected(day);
+      if (monthStart(day) !== viewMonth) setViewMonth(monthStart(day));
+    },
+    [listed, selected, viewMonth],
+  );
+
+  const select = useCallback(
+    (day: string) => {
+      tap();
+      setSelected(day);
+      setPinned(day);
+      setViewMonth(monthStart(day));
+      // Listing a newly pinned day (and dropping the last one) moves sections around, so scroll
+      // once the list has laid out again: a new section scrolls from its onLayout, and a day
+      // that was already listed scrolls here.
+      pending.current = { day, animated: true };
+      setTimeout(() => {
+        if (pending.current?.day === day && offsets.current.has(day)) scrollTo(day, true);
+      }, 80);
+    },
+    [scrollTo],
+  );
+
+  // Paging months jumps to that month's first event (or today, or the 1st if it's empty).
+  const stepMonth = (n: number) => {
+    const month = addMonths(viewMonth, n);
+    const end = monthEnd(month);
+    const first = occurrencesBetween(events, exceptions, month, end)[0]?.date;
+    const target = today >= month && today <= end ? today : (first ?? month);
+    select(target);
+  };
+
+  const goToday = () => select(today);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await refresh();
+    setRefreshing(false);
+  }, [refresh]);
+
+  const openNew = () => router.push({ pathname: '/event/[id]', params: { id: 'new', date: selected } });
+  const open = (o: Occurrence) =>
+    router.push({ pathname: '/event/[id]', params: { id: o.event.id, date: o.originalDate } });
+
+  // Swipe to delete: a repeating event asks "this one or all future?" first.
+  const confirmDelete = (o: Occurrence) =>
+    o.repeating
+      ? async () => {
+          const scope = await askScope('delete', o.title);
+          if (!scope) return 'keep' as const;
+          if (scope === 'one') cancelOccurrence(o);
+          else deleteFuture(o);
+          return 'delete' as const;
+        }
+      : undefined;
+
+  const showToday = selected !== today || viewMonth !== monthStart(today);
+  const lastMonth = fromDayString(to).toLocaleDateString(undefined, { month: 'long' });
+
+  return (
+    <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: theme.background }]}>
+      <View style={styles.top}>
+        <View style={styles.titleRow}>
+          <Text
+            style={[styles.title, { color: theme.text }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+            accessibilityRole="header"
+          >
+            {monthTitle(viewMonth)}
+          </Text>
+          {showToday && (
+            <Pressable onPress={goToday} hitSlop={10} accessibilityLabel="Back to today" style={styles.todayBtn}>
+              <Text style={{ color: theme.accent, fontSize: 16 }}>Today</Text>
+            </Pressable>
+          )}
+          <Pressable onPress={() => stepMonth(-1)} hitSlop={10} style={styles.arrow} accessibilityLabel="Previous month">
+            <Text style={[styles.arrowText, { color: theme.accent }]}>‹</Text>
+          </Pressable>
+          <Pressable onPress={() => stepMonth(1)} hitSlop={10} style={styles.arrow} accessibilityLabel="Next month">
+            <Text style={[styles.arrowText, { color: theme.accent }]}>›</Text>
+          </Pressable>
+          <Pressable
+            onPress={openNew}
+            hitSlop={8}
+            style={[styles.addBtn, { backgroundColor: theme.accent }]}
+            accessibilityLabel="Add event"
+          >
+            <Text style={{ color: theme.accentText, fontSize: 22, lineHeight: 24, fontWeight: '600' }}>+</Text>
+          </Pressable>
+        </View>
+        <MonthGrid month={viewMonth} selected={selected} today={today} busy={busy} onSelect={select} />
+      </View>
+
+      <View style={[styles.divider, { backgroundColor: theme.border }]} />
+
+      {error && (
+        <Text style={[styles.error, { color: theme.danger }]} onPress={refresh}>
+          {error} — tap to retry
+        </Text>
+      )}
+
+      {loading ? (
+        <View style={[styles.flex, styles.center]}>
+          <ActivityIndicator color={theme.accent} />
+        </View>
+      ) : (
+        <ScrollView
+          ref={scrollRef}
+          style={styles.flex}
+          contentContainerStyle={styles.list}
+          onLayout={(e) => setListHeight(e.nativeEvent.layout.height)}
+          onScroll={onScroll}
+          scrollEventThrottle={32}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        >
+          {listed.map((day) => {
+            const list = days.get(day) ?? [];
+            const isSelected = day === selected;
+            return (
+              <View key={day} onLayout={(e) => onSectionLayout(day, e)} style={styles.section}>
+                <Pressable onPress={() => select(day)} accessibilityRole="header">
+                  <Text
+                    style={[
+                      styles.dayHeader,
+                      { color: isSelected ? theme.accent : theme.textMuted },
+                    ]}
+                  >
+                    {dayHeader(day)}
+                  </Text>
+                </Pressable>
+                {list.length === 0 ? (
+                  <Pressable onPress={openNew}>
+                    <Text style={[styles.empty, { color: theme.textMuted }]}>
+                      Nothing planned. Tap + to add an event.
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <View style={{ gap: spacing.sm }}>
+                    {list.map((o) => (
+                      <SwipeToDelete
+                        key={o.key}
+                        label={o.title}
+                        onDelete={o.repeating ? () => {} : () => deleteEvent(o.event.id)}
+                        confirm={confirmDelete(o)}
+                      >
+                        <EventRow occ={o} onPress={() => open(o)} />
+                      </SwipeToDelete>
+                    ))}
+                  </View>
+                )}
+              </View>
+            );
+          })}
+          {/* Room to scroll the last day up to the top, so the calendar can follow it. */}
+          <View style={{ minHeight: Math.max(0, listHeight - 120), paddingTop: spacing.xl }}>
+            <Text style={[styles.end, { color: theme.textMuted }]}>Showing events through {lastMonth}.</Text>
+          </View>
+        </ScrollView>
+      )}
+    </SafeAreaView>
+  );
+}
+
+function EventRow({ occ, onPress }: { occ: Occurrence; onPress: () => void }) {
+  const theme = useTheme();
+  const time = formatTimeRange(occ.start_time, occ.end_time);
+  const moved = occ.date !== occ.originalDate;
+  const notes: string[] = [];
+  if (occ.location) notes.push(occ.location);
+  if (moved) notes.push(`Moved from ${formatDay(occ.originalDate)}`);
+  else if (occ.changed) notes.push('Changed this time');
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.row,
+        { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.7 : 1 },
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={`${occ.title}, ${time}${occ.location ? `, ${occ.location}` : ''}`}
+    >
+      <View style={[styles.bar, { backgroundColor: theme.accent }]} />
+      <Text style={[styles.time, { color: theme.textMuted }]}>{time.replace(' – ', '\n')}</Text>
+      <View style={styles.flex}>
+        <Text style={[styles.rowTitle, { color: theme.text }]} numberOfLines={2}>
+          {occ.title}
+          {occ.repeating ? <Text style={{ color: theme.textMuted }}>{'  ↻'}</Text> : null}
+        </Text>
+        {notes.length > 0 && (
+          <Text style={[styles.meta, { color: theme.textMuted }]} numberOfLines={1}>
+            {notes.join(' · ')}
+          </Text>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  top: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xs },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.xs,
+    marginBottom: spacing.sm,
+    gap: spacing.xs,
+  },
+  title: { flex: 1, fontSize: 30, fontWeight: '700', letterSpacing: 0.3 },
+  todayBtn: { paddingHorizontal: spacing.xs },
+  arrow: { width: 32, height: 40, alignItems: 'center', justifyContent: 'center' },
+  arrowText: { fontSize: 34, lineHeight: 38, fontWeight: '300' },
+  addBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: spacing.xs,
+  },
+  divider: { height: StyleSheet.hairlineWidth },
+  list: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
+  section: { paddingBottom: spacing.md },
+  dayHeader: {
+    fontSize: 13,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  empty: { fontSize: 15, paddingVertical: spacing.xs },
+  end: { fontSize: 13, textAlign: 'center' },
+  error: { padding: spacing.md, textAlign: 'center' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: spacing.md,
+    paddingRight: spacing.md,
+    overflow: 'hidden',
+  },
+  bar: { width: 4, alignSelf: 'stretch', borderRadius: 2, marginLeft: spacing.sm },
+  time: { width: 64, fontSize: 13, fontVariant: ['tabular-nums'] },
+  rowTitle: { fontSize: 16, fontWeight: '500' },
+  meta: { fontSize: 13, marginTop: 2 },
+});

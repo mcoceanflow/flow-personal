@@ -23,10 +23,12 @@ function choiceOf(r: Recurrence | null | undefined): Choice {
 type Props = {
   value: Recurrence | null | undefined;
   onChange: (next: Recurrence | null) => void;
+  /** Leave out "Days a week" (events repeat on set days only). */
+  fixedDaysOnly?: boolean;
 };
 
 /** Never / every week / every 2 weeks / every month / N days a week (with a 1-7 stepper). */
-export function RepeatPicker({ value, onChange }: Props) {
+export function RepeatPicker({ value, onChange, fixedDaysOnly = false }: Props) {
   const theme = useTheme();
   const current = choiceOf(value);
   // "Days a week" goes up to 6; every day is its own option (no weekly count).
@@ -56,7 +58,7 @@ export function RepeatPicker({ value, onChange }: Props) {
   return (
     <View style={styles.wrap}>
       <View style={styles.chips}>
-        {CHOICES.map(({ key, label }) => {
+        {CHOICES.filter((c) => !fixedDaysOnly || c.key !== 'per_week').map(({ key, label }) => {
           const selected = key === current;
           return (
             <Pressable

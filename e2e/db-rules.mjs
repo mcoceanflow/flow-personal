@@ -105,5 +105,60 @@ await check('cleans up (deleting a parent removes its steps)', async () => {
   assert(left.length === 0, `${left.length} test rows left behind`);
 });
 
+// Calendar events (migration 0009)
+let ev;
+await check('adds a repeating event with a time and location', async () => {
+  ev = must(
+    await supabase
+      .from('events')
+      .insert({
+        title: '__check training',
+        start_date: today,
+        start_time: '18:00',
+        end_time: '19:00',
+        location: 'Gym',
+        recurrence: { kind: 'weekly', every: 1 },
+      })
+      .select()
+      .single(),
+  );
+});
+
+await check('moves one week and cancels another (upsert by day), then edits and ends the series', async () => {
+  const week = (n) => new Date(Date.parse(today) + n * 7 * 86_400_000).toISOString().slice(0, 10);
+  const moved = { event_id: ev.id, original_date: week(1), date: week(1), start_time: '19:00', title: '__check training' };
+  must(await supabase.from('event_exceptions').upsert(moved, { onConflict: 'event_id,original_date' }));
+  must(await supabase.from('event_exceptions').upsert({ ...moved, start_time: '20:00' }, { onConflict: 'event_id,original_date' }));
+  must(await supabase.from('event_exceptions').insert({ event_id: ev.id, original_date: week(2), cancelled: true }));
+  const rows = must(await supabase.from('event_exceptions').select('id').eq('event_id', ev.id));
+  assert(rows.length === 2, `expected 2 changed weeks, found ${rows.length}`);
+  must(await supabase.from('events').update({ title: '__check training 2', ended_on: week(3) }).eq('id', ev.id));
+});
+
+await check('cannot change an event that is not its own', async () => {
+  const r = await supabase
+    .from('event_exceptions')
+    .insert({ event_id: '00000000-0000-0000-0000-000000000000', original_date: today, cancelled: true })
+    .select();
+  if (!r.error) throw new Error('the database accepted it');
+});
+
+await check('rejects an end time before the start', async () => {
+  const r = await supabase
+    .from('events')
+    .insert({ title: '__check bad', start_date: today, start_time: '18:00', end_time: '17:00' })
+    .select();
+  if (!r.error) {
+    for (const row of r.data ?? []) must(await supabase.from('events').delete().eq('id', row.id));
+    throw new Error('the database accepted it');
+  }
+});
+
+await check('cleans up events (deleting an event removes its changed weeks)', async () => {
+  must(await supabase.from('events').delete().eq('id', ev.id));
+  const left = must(await supabase.from('event_exceptions').select('id').eq('event_id', ev.id));
+  assert(left.length === 0, `${left.length} changed weeks left behind`);
+});
+
 console.log(failures.length ? `\n${failures.length} failed` : '\nAll database checks passed');
 process.exit(failures.length ? 1 : 0);

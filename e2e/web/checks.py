@@ -52,6 +52,26 @@ tasks = [
 ]
 completions = [dict(id='c1', user_id=uid, task_id=tid(11), day=d(0), completed_at=iso(0, 9)),
                dict(id='c2', user_id=uid, task_id=tid(10), day=d(-2), completed_at=iso(-2, 9))]
+def event(i, title, start, t=None, end=None, location=None, recurrence=None):
+    return dict(id=f'e{i}', user_id=uid, title=title, notes=None, location=location, start_date=start,
+                start_time=t, end_time=end, recurrence=recurrence, ended_on=None,
+                created_at=iso(-3, 9), updated_at=iso(-3, 9))
+weekly = {'kind': 'weekly', 'every': 1}
+events = [
+    event(1, 'Personal training', d(0), '18:00:00', '19:00:00', 'Gym', weekly),
+    event(2, 'Hamilton', d(9), '19:30:00', None, 'Orpheum'),
+    event(3, 'Guitar lesson', d(-6), '17:00:00', '18:00:00', None, weekly),
+]
+def exception(i, ev, original, **kw):
+    row = dict(id=f'x{i}', user_id=uid, event_id=ev['id'], original_date=original, cancelled=False, date=None,
+               start_time=None, end_time=None, title=None, location=None, notes=None,
+               created_at=iso(-1, 9), updated_at=iso(-1, 9))
+    row.update(kw)
+    return row
+event_exceptions = [
+    exception(1, events[0], d(7), date=d(8), start_time='18:00:00', end_time='19:00:00', title='Personal training', location='Gym'),
+    exception(2, events[2], d(1), cancelled=True),
+]
 session = dict(access_token='x', refresh_token='y', token_type='bearer', expires_in=3600,
                expires_at=int(now.timestamp()) + 86400,
                user=dict(id=uid, email='tester@example.com', aud='authenticated', role='authenticated'))
@@ -68,10 +88,15 @@ with sync_playwright() as p:
     ctx.add_init_script(f"localStorage.setItem('sb-demo-auth-token', {json.dumps(json.dumps(session))})")
     writes = []
     def rest(r):
+        url = r.request.url
         if r.request.method == 'GET':
-            rows = completions if 'task_completions' in r.request.url else tasks
+            rows = (completions if 'task_completions' in url else event_exceptions if 'event_exceptions' in url
+                    else events if '/events' in url else tasks)
             return r.fulfill(status=200, json=rows, headers={'access-control-allow-origin': '*'})
-        writes.append((r.request.method, r.request.url, r.request.post_data))
+        writes.append((r.request.method, url, r.request.post_data))
+        if r.request.method == 'POST' and '/events' in url:  # insert(...).select().single()
+            row = event(99, 'new', d(0)); row.update(json.loads(r.request.post_data or '{}'))
+            return r.fulfill(status=201, json=row, headers={'access-control-allow-origin': '*'})
         return r.fulfill(status=204, body='', headers={'access-control-allow-origin': '*'})
     ctx.route('**/demo.supabase.co/rest/v1/**', rest)
     ctx.route('**/demo.supabase.co/auth/v1/**', lambda r: r.fulfill(status=200, json=session['user']))
@@ -134,6 +159,34 @@ with sync_playwright() as p:
     check('repeating task offers Stop repeating', has('Stop repeating'))
     snap('5-task-screen')
     page.go_back(); page.wait_for_timeout(700)
+
+    # Calendar tab: month grid with dots, list below that the grid follows
+    page.get_by_role('tab', name=re.compile('Calendar')).click(); page.wait_for_timeout(1200)
+    snap('7-calendar')
+    day = lambda n: page.get_by_test_id(f'day-{d(n)}')
+    check('calendar shows this month with today selected', day(0).count() == 1 and day(0).get_attribute('aria-selected') == 'true')
+    check('days with events get a dot', 'has events' in (day(0).get_attribute('aria-label') or '')
+          and 'has events' not in (day(2).get_attribute('aria-label') or '') if day(2).count() else True)
+    check('list shows repeating and one-off events with time and location',
+          has('Personal training', exact=False) and has('Gym', exact=False) and has('6:00 – 7:00 PM'.replace(' – ', '\n')))
+    check('a moved week shows on its new day', has(re.compile('^Gym · Moved from')))
+    if day(9).count():
+        day(9).click(); page.wait_for_timeout(1200)
+        check('tapping a day selects it and scrolls the list to it',
+              day(9).get_attribute('aria-selected') == 'true' and page.get_by_text('Hamilton').is_visible())
+        snap('8-calendar-tapped')
+    page.get_by_label('Add event').click(); page.wait_for_timeout(900)
+    check('+ opens a new event with title, location, all day and repeat',
+          page.get_by_placeholder('Title').count() == 1 and page.get_by_placeholder('Location (optional)').count() == 1
+          and has('All day') and has('Every 2 weeks') and not has('Days a week'))
+    snap('9-new-event')
+    writes.clear()
+    page.get_by_placeholder('Title').fill('Dinner with Sam')
+    page.get_by_placeholder('Location (optional)').fill('Nopa')
+    page.get_by_label('Add', exact=True).click(); page.wait_for_timeout(900)
+    check('adding an event saves it', any(m == 'POST' and '/events' in u and 'Nopa' in (b or '') for m, u, b in writes), str(writes))
+    check('the new event shows in the list', has('Dinner with Sam'))
+    page.get_by_role('tab', name=re.compile('Tasks')).click(); page.wait_for_timeout(600)
 
     # Settings
     page.get_by_label('Settings').click(); page.wait_for_timeout(800)
