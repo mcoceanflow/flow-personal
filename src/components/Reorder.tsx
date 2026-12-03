@@ -16,9 +16,10 @@ import {
   StyleSheet,
   View,
   type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type ScrollViewProps,
   type ViewInstance,
-  type ViewProps,
 } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import * as Haptics from 'expo-haptics';
@@ -33,6 +34,23 @@ const GAP = spacing.sm;
 
 /** How long to hold before a row lifts. */
 const HOLD_MS = 350;
+
+/** Auto-scroll: how close to the list's top/bottom edge (pt) starts it, and its top speed (pt/frame). */
+const EDGE = 80;
+const MAX_SPEED = 14;
+
+/** A ScrollView or SectionList the drag can scroll. Duck-typed so either can register. */
+type ScrollViewLike = {
+  scrollTo: (options: { x?: number; y?: number; animated?: boolean }) => void;
+  getNativeScrollRef?: () => ViewInstance | null;
+};
+type Scrollable = ScrollViewLike | { getScrollResponder: () => ScrollViewLike | null | undefined };
+
+function scrollViewOf(s: Scrollable | null): ScrollViewLike | null {
+  if (!s) return null;
+  if ('getScrollResponder' in s) return s.getScrollResponder() ?? null;
+  return s;
+}
 
 type Drag = {
   id: string;
@@ -53,12 +71,23 @@ type Ghost = { top: number; left: number; width: number; content: ReactNode };
 type RowEntry = { view: ViewInstance | null; content: ReactNode };
 
 type Api = {
-  start: (id: string, sectionKey: string, index: number, items: ReorderItem[], gap: number) => void;
+  /** `touchY`: where the finger is within the handle, to track it on screen for auto-scroll. */
+  start: (
+    id: string,
+    sectionKey: string,
+    index: number,
+    items: ReorderItem[],
+    gap: number,
+    touchY: number,
+  ) => void;
   move: (dy: number) => void;
   release: () => void;
   register: (id: string, entry: RowEntry) => void;
   unregister: (id: string) => void;
   setHeight: (id: string, height: number) => void;
+  setScroller: (s: Scrollable | null) => void;
+  onScroll: (y: number) => void;
+  onContentHeight: (h: number) => void;
 };
 
 type Ctx = { drag: Drag | null; ghostShown: boolean; api: Api; justDragged: () => boolean };
@@ -105,6 +134,16 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
   const rows = useRef(new Map<string, RowEntry>());
   const heights = useRef(new Map<string, number>());
   const settling = useRef(false);
+  // Auto-scroll state: the list being dragged in, where it is on screen, and how far it has moved.
+  const scroller = useRef<Scrollable | null>(null);
+  const scrollY = useRef(0);
+  const contentHeight = useRef(0);
+  const viewport = useRef<{ top: number; height: number } | null>(null);
+  const startScrollY = useRef(0);
+  const fingerStartY = useRef<number | null>(null); // finger's on-screen y when the drag began
+  const lastOffset = useRef(0); // finger movement since then
+  const speed = useRef(0);
+  const frame = useRef<number | null>(null);
   /** When the last drag ended, so the tap that ends a drag doesn't also open the row. */
   const lastDragEnd = useRef(0);
   const onMoveRef = useRef(onMove);
@@ -118,6 +157,74 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
       setDrag(next);
     };
     const heightOf = (id: string, d: Drag) => (heights.current.get(id) ?? d.height) + d.gap;
+    const scrolled = () => scrollY.current - startScrollY.current;
+
+    // Which slot the row is over: finger movement plus however far the list has scrolled.
+    const retarget = () => {
+      const d = dragRef.current;
+      if (!d || settling.current) return;
+      const offset = lastOffset.current + scrolled();
+      const items = itemsRef.current;
+      let to = d.from;
+      let acc = 0;
+      if (offset > 0) {
+        for (let i = d.from + 1; i <= d.hi; i++) {
+          const h = heightOf(items[i].id, d);
+          if (offset > acc + h / 2) {
+            to = i;
+            acc += h;
+          } else break;
+        }
+      } else {
+        for (let i = d.from - 1; i >= d.lo; i--) {
+          const h = heightOf(items[i].id, d);
+          if (-offset > acc + h / 2) {
+            to = i;
+            acc += h;
+          } else break;
+        }
+      }
+      if (to !== d.to) {
+        haptic('step');
+        update({ ...d, to });
+      }
+    };
+
+    const stopAutoScroll = () => {
+      speed.current = 0;
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+      frame.current = null;
+    };
+
+    // Each frame while the finger is near an edge, scroll the list a little and re-check the slot.
+    const tick = () => {
+      frame.current = null;
+      const sv = scrollViewOf(scroller.current);
+      const vp = viewport.current;
+      if (!dragRef.current || settling.current || !sv || !vp || speed.current === 0) return;
+      const max = Math.max(0, contentHeight.current - vp.height);
+      const next = Math.min(max, Math.max(0, scrollY.current + speed.current));
+      if (next !== scrollY.current) {
+        scrollY.current = next;
+        sv.scrollTo({ y: next, animated: false });
+        retarget();
+      }
+      frame.current = requestAnimationFrame(tick);
+    };
+
+    const updateAutoScroll = () => {
+      const vp = viewport.current;
+      if (!vp || fingerStartY.current === null) return;
+      const y = fingerStartY.current + lastOffset.current;
+      const fromTop = y - vp.top;
+      const fromBottom = vp.top + vp.height - y;
+      let v = 0;
+      if (fromTop < EDGE) v = -MAX_SPEED * Math.min(1, (EDGE - fromTop) / EDGE);
+      else if (fromBottom < EDGE) v = MAX_SPEED * Math.min(1, (EDGE - fromBottom) / EDGE);
+      speed.current = v;
+      if (v !== 0 && frame.current === null) frame.current = requestAnimationFrame(tick);
+      if (v === 0) stopAutoScroll();
+    };
 
     const end = () => {
       const d = dragRef.current;
@@ -125,12 +232,14 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
       if (d.to !== d.from) onMoveRef.current(itemsRef.current, d.from, d.to);
       settling.current = false;
       lastDragEnd.current = Date.now();
+      viewport.current = null;
+      fingerStartY.current = null;
       setGhost(null);
       update(null);
     };
 
     return {
-      start(id, sectionKey, index, items, gap) {
+      start(id, sectionKey, index, items, gap, touchY) {
         if (dragRef.current || !items[index]) return;
         // Only reorder among rows of the same group (date), since lists are ordered by date.
         const group = items[index].group;
@@ -141,6 +250,10 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
         if (lo === hi) return; // nothing to swap with
         itemsRef.current = items;
         settling.current = false;
+        lastOffset.current = 0;
+        startScrollY.current = scrollY.current;
+        fingerStartY.current = null;
+        viewport.current = null;
         dy.setValue(0);
         haptic('lift');
         update({
@@ -161,46 +274,34 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
         root.measureInWindow((rootX, rootY) => {
           entry.view?.measureInWindow((x, y, width) => {
             if (dragRef.current?.id !== id) return;
+            fingerStartY.current = y + touchY;
             setGhost({ top: y - rootY, left: x - rootX, width, content: entry.content });
           });
         });
+        // Where the scrolling list sits on screen, for auto-scroll near its edges.
+        scrollViewOf(scroller.current)
+          ?.getNativeScrollRef?.()
+          ?.measureInWindow((_x, top, _w, height) => {
+            if (dragRef.current?.id === id) viewport.current = { top, height };
+          });
       },
       move(offset) {
         const d = dragRef.current;
         if (!d || settling.current) return;
-        dy.setValue(offset);
-        const items = itemsRef.current;
-        let to = d.from;
-        let acc = 0;
-        if (offset > 0) {
-          for (let i = d.from + 1; i <= d.hi; i++) {
-            const h = heightOf(items[i].id, d);
-            if (offset > acc + h / 2) {
-              to = i;
-              acc += h;
-            } else break;
-          }
-        } else {
-          for (let i = d.from - 1; i >= d.lo; i--) {
-            const h = heightOf(items[i].id, d);
-            if (-offset > acc + h / 2) {
-              to = i;
-              acc += h;
-            } else break;
-          }
-        }
-        if (to !== d.to) {
-          haptic('step');
-          update({ ...d, to });
-        }
+        lastOffset.current = offset;
+        dy.setValue(offset); // the floating copy follows the finger on screen
+        retarget();
+        updateAutoScroll();
       },
       release() {
         const d = dragRef.current;
         if (!d || settling.current) return;
         settling.current = true;
-        // Glide the floating row into the slot it's dropping into, then commit.
+        stopAutoScroll();
+        // Glide the floating row into the slot it's dropping into (allowing for any
+        // auto-scroll since the drag began), then commit.
         const items = itemsRef.current;
-        let target = 0;
+        let target = -scrolled();
         if (d.to > d.from) for (let i = d.from + 1; i <= d.to; i++) target += heightOf(items[i].id, d);
         else for (let i = d.from - 1; i >= d.to; i--) target -= heightOf(items[i].id, d);
         haptic('drop');
@@ -214,6 +315,16 @@ export function ReorderProvider({ children, onMove }: ProviderProps) {
       },
       setHeight(id, height) {
         heights.current.set(id, height);
+      },
+      setScroller(sc) {
+        scroller.current = sc;
+      },
+      onScroll(y) {
+        // Ignore the list's own scroll reports mid-drag; auto-scroll keeps its own count.
+        if (!dragRef.current) scrollY.current = y;
+      },
+      onContentHeight(h) {
+        contentHeight.current = h;
       },
     };
   }, [dy]);
@@ -274,10 +385,38 @@ export function HoldSheetWhileDragging() {
   return <Stack.Screen options={{ gestureEnabled: !dragging }} />;
 }
 
-/** A ScrollView that holds still while a row inside it is being dragged. */
+/**
+ * Props for the list rows are dragged in (a ScrollView or SectionList), so a drag held near
+ * its top or bottom edge scrolls it. Pass `attach` as the list's ref and spread `listProps` onto it.
+ */
+export function useReorderScroller() {
+  const { api } = useReorder();
+  return useMemo(
+    () => ({
+      attach: (instance: unknown) => api.setScroller((instance as Scrollable | null) ?? null),
+      listProps: {
+        onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => api.onScroll(e.nativeEvent.contentOffset.y),
+        onContentSizeChange: (_w: number, h: number) => api.onContentHeight(h),
+        scrollEventThrottle: 16,
+      },
+    }),
+    [api],
+  );
+}
+
+/** A ScrollView that holds still while a row inside it is dragged, and scrolls at the edges. */
 export function ReorderScrollView(props: ScrollViewProps) {
   const dragging = useIsDragging();
-  return <ScrollView {...props} scrollEnabled={!dragging} canCancelContentTouches={!dragging} />;
+  const { attach, listProps } = useReorderScroller();
+  return (
+    <ScrollView
+      {...props}
+      {...listProps}
+      ref={attach}
+      scrollEnabled={!dragging}
+      canCancelContentTouches={!dragging}
+    />
+  );
 }
 
 type HandleProps = {
@@ -308,9 +447,9 @@ export function ReorderHandle({ id, sectionKey, index, items, gap = GAP, childre
     activateAfterLongPress: HOLD_MS,
     runOnJS: true,
     cancelsJSResponder: true, // the row's own tap/swipe is cancelled once the drag takes over
-    onActivate: () => {
+    onActivate: (e) => {
       const l = latest.current;
-      api.start(l.id, l.sectionKey, l.index, l.items, l.gap);
+      api.start(l.id, l.sectionKey, l.index, l.items, l.gap, e.y);
     },
     onUpdate: (e) => api.move(e.translationY),
     onFinalize: () => api.release(),
@@ -380,23 +519,6 @@ export function ReorderRow({ id, sectionKey, index, children }: RowProps) {
   );
 }
 
-type CellProps = ViewProps & { cellKey: string; index?: number; item?: unknown };
-
-/**
- * List cell that keeps the picked-up row's slot above its neighbours (a fallback for
- * the moment before the floating copy appears). Pass as the list's CellRendererComponent.
- * (SectionList cell keys look like "<section>:<task id>".)
- */
-export function ReorderCell({ cellKey, style, children, index: _index, item: _item, ...rest }: CellProps) {
-  const { drag } = useReorder();
-  const lifted = drag !== null && cellKey.endsWith(`:${drag.id}`);
-  return (
-    <View {...rest} style={[style, lifted && styles.cellOnTop]}>
-      {children}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1 },
   ghost: {
@@ -407,5 +529,4 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 8,
   },
-  cellOnTop: { zIndex: 10, elevation: 10 },
 });

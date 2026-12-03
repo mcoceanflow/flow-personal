@@ -19,7 +19,13 @@ import { TaskRow } from '@/components/TaskRow';
 import { SwipeToDelete } from '@/components/SwipeToDelete';
 import { QuickAdd } from '@/components/QuickAdd';
 import { Subtasks } from '@/components/Subtasks';
-import { ReorderCell, ReorderProvider, ReorderRow, useIsDragging, ReorderHandle } from '@/components/Reorder';
+import {
+  ReorderHandle,
+  ReorderProvider,
+  ReorderRow,
+  useIsDragging,
+  useReorderScroller,
+} from '@/components/Reorder';
 import { positionOf, type Task } from '@/lib/types';
 import { buildDay, type Entry, type Section } from '@/lib/dayView';
 import type { ReorderItem } from '@/components/Reorder';
@@ -106,6 +112,8 @@ function DayScreen() {
     });
   }, []);
   const dragging = useIsDragging();
+  // Lets a held task scroll the list when it's near the top or bottom edge.
+  const { attach: attachScroller, listProps: scrollerProps } = useReorderScroller();
   // Re-render when the day rollover setting changes, since it decides which day is "today".
   const { dayRolloverHour } = useSettings().settings;
   const [offset, setOffset] = useState(0); // days from today
@@ -232,6 +240,8 @@ function DayScreen() {
           </View>
         ) : (
           <SectionList
+            ref={attachScroller}
+            {...scrollerProps}
             style={styles.flex}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
@@ -240,7 +250,6 @@ function DayScreen() {
             canCancelContentTouches={!dragging}
             sections={sections}
             keyExtractor={(t) => t.id}
-            CellRendererComponent={ReorderCell}
             stickySectionHeadersEnabled={false}
             contentContainerStyle={styles.listContent}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
