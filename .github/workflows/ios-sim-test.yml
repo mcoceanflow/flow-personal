@@ -47,7 +47,7 @@ jobs:
       - name: Generate the iOS project
         run: npx expo prebuild --platform ios --no-install
 
-      - name: Install pods (retries: React Native's download server sometimes stalls)
+      - name: Install pods, retrying if React Native's download server stalls
         run: |
           cd ios
           for attempt in 1 2 3; do
