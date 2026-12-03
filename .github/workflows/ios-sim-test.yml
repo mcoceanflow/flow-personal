@@ -1,0 +1,122 @@
+# iPhone simulator gesture tests (free on GitHub's Mac runners for public repos).
+# Builds Flow for the simulator, signs in as the test account (fake tasks only, reset by
+# e2e/seed.mjs), runs e2e/ios/Tests with real press-hold-drag gestures, and saves a video
+# and screenshots as the run's artifacts. Run it on any branch:
+#   gh workflow run ios-sim-test.yml --ref <branch>
+# Needs repo secrets TEST_USER_EMAIL and TEST_USER_PASSWORD (the tester@example.com account).
+name: iPhone simulator tests
+
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: ios-sim-test
+  cancel-in-progress: false
+
+jobs:
+  ios-sim:
+    runs-on: macos-26
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    env:
+      # Public by design (the app ships them); row level security protects the data.
+      EXPO_PUBLIC_SUPABASE_URL: https://razmepkfngtchtzbeadr.supabase.co
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_jpqP4o4bJbb-2XmzJSiyxQ_ARuOEblC
+      TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
+      TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Turn off over-the-air updates in this test build (so it runs this branch's code)
+        run: |
+          node -e "
+            const fs = require('fs');
+            const j = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+            j.expo.updates = { ...(j.expo.updates || {}), enabled: false };
+            fs.writeFileSync('app.json', JSON.stringify(j, null, 2));
+          "
+
+      - name: Generate the iOS project
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Install pods
+        run: cd ios && pod install
+
+      - name: Build Flow for the simulator
+        run: |
+          set -o pipefail
+          WS=$(ls -d ios/*.xcworkspace | head -1)
+          SCHEME=$(basename "$WS" .xcworkspace)
+          echo "Workspace $WS, scheme $SCHEME, $(xcodebuild -version | head -1)"
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build \
+            | grep -E "error:|warning: .*deprecated|\*\* BUILD" || true
+          ls -d build/Build/Products/Release-iphonesimulator/*.app
+
+      - name: Start an iPhone simulator and install Flow
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys, re
+          devices = json.load(sys.stdin)['devices']
+          ios = sorted((k for k in devices if 'iOS' in k), key=lambda k: [int(n) for n in re.findall(r'\d+', k)])
+          for runtime in reversed(ios):
+              phones = [d for d in devices[runtime] if re.match(r'iPhone \d+( Pro)?$', d['name'])]
+              if phones:
+                  print(sorted(phones, key=lambda d: d['name'])[0]['udid']); break
+          ")
+          echo "Simulator $UDID"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)"
+
+      - name: Generate the UI test project
+        run: |
+          brew install xcodegen
+          cd e2e/ios && xcodegen generate
+
+      - name: Reset the test account's tasks
+        if: env.TEST_USER_PASSWORD != ''
+        run: node e2e/seed.mjs
+
+      - name: Run the gesture tests (with a screen recording)
+        if: env.TEST_USER_PASSWORD != ''
+        run: |
+          mkdir -p artifacts/shots
+          xcrun simctl io "$UDID" recordVideo --codec=h264 --force artifacts/flow-tests.mp4 &
+          echo $! > recorder.pid
+          sleep 2
+          set +e
+          TEST_RUNNER_SHOTS_DIR="$PWD/artifacts/shots" \
+          TEST_RUNNER_TEST_USER_EMAIL="$TEST_USER_EMAIL" \
+          TEST_RUNNER_TEST_USER_PASSWORD="$TEST_USER_PASSWORD" \
+          xcodebuild test -project e2e/ios/FlowUITests.xcodeproj -scheme FlowUITests \
+            -destination "id=$UDID" -resultBundlePath artifacts/results.xcresult \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee artifacts/test-log.txt \
+            | grep -E "Test Case|error:|XCTAssert|failed|passed|\*\* TEST" 
+          STATUS=${PIPESTATUS[0]}
+          kill -INT "$(cat recorder.pid)"; sleep 3
+          exit $STATUS
+
+      - name: Missing test account secrets
+        if: env.TEST_USER_PASSWORD == ''
+        run: |
+          echo "::error::Built fine, but tests skipped: add repo secrets TEST_USER_EMAIL and TEST_USER_PASSWORD (Settings > Secrets and variables > Actions)."
+          exit 1
+
+      - name: Save the video and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-sim-test
+          path: artifacts/
+          retention-days: 14

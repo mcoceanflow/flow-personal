@@ -1,0 +1,25 @@
+# XcodeGen spec for a stand-alone iPhone UI test bundle. It drives the installed Flow app by
+# bundle ID (no app target here), so the app itself stays a normal Expo project.
+name: FlowUITests
+options:
+  bundleIdPrefix: com.mcoceanflow
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  FlowUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_IDENTITY: ""
+        SWIFT_VERSION: "5.0"
+schemes:
+  FlowUITests:
+    build:
+      targets:
+        FlowUITests: [test]
+    test:
+      targets: [FlowUITests]
