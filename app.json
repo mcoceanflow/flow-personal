@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.mcoceanflow.flow",
+      "bundleIdentifier": "com.mcoceanflow.flow-personal",
       "config": {
         "usesNonExemptEncryption": false
       }
