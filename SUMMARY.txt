@@ -1,0 +1,11 @@
+Run: https://github.com/mcoceanflow/flow-personal/actions/runs/47257733741
+Commit: c73d691ed0e9d3aebd7cd7307fe243005999527e
+Test Case '-[FlowUITests.FlowGestureTests test1_DragTaskOnDayList]' started.
+Test Case '-[FlowUITests.FlowGestureTests test1_DragTaskOnDayList]' passed (47.719 seconds).
+Test Case '-[FlowUITests.FlowGestureTests test2_DragStepOnDayList]' started.
+Test Case '-[FlowUITests.FlowGestureTests test2_DragStepOnDayList]' passed (41.855 seconds).
+Test Case '-[FlowUITests.FlowGestureTests test3_DragStepOnTaskSheet]' started.
+Test Case '-[FlowUITests.FlowGestureTests test3_DragStepOnTaskSheet]' passed (58.571 seconds).
+Test Case '-[FlowUITests.FlowGestureTests test4_AutoScrollAtEdge]' started.
+Test Case '-[FlowUITests.FlowGestureTests test4_AutoScrollAtEdge]' passed (28.448 seconds).
+** TEST SUCCEEDED **
