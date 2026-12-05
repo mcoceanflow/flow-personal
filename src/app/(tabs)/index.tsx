@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactElement } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactElement } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -11,7 +11,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Link } from 'expo-router';
+import { Link, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useTasks } from '@/providers/TasksProvider';
@@ -31,7 +31,8 @@ import { positionAfterMove, type Task } from '@/lib/types';
 import { buildDay, type Entry, type Section } from '@/lib/dayView';
 import { stepProgress } from '@/lib/steps';
 import type { ReorderItem } from '@/components/Reorder';
-import { dayFromToday, formatDay, fromDayString, today } from '@/lib/dates';
+import { dayFromToday, daysFromToday, formatDay, fromDayString, today } from '@/lib/dates';
+import { useSelectedDay } from '@/providers/SelectedDayProvider';
 import { spacing, useTheme } from '@/theme';
 
 /** Header: the date is the title ("Wed, Dec 2"), with "Today" / "Yesterday" / "Tomorrow" under it. */
@@ -116,6 +117,20 @@ function DayScreen() {
   const [offset, setOffset] = useState(0); // days from today
   const [flow, setFlow] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Coming over from the Calendar: show the day picked there (once per pick, so the arrows
+  // still work afterwards).
+  const { lastPicked } = useSelectedDay();
+  const appliedPick = useRef(0);
+  useFocusEffect(
+    useCallback(() => {
+      const picked = lastPicked();
+      if (!picked || picked.seq === appliedPick.current) return;
+      appliedPick.current = picked.seq;
+      setFlow(false);
+      setOffset(daysFromToday(picked.day));
+    }, [lastPicked]),
+  );
 
   // Recomputed each render, so the app follows the real date when reopened the next day.
   const day = flow ? today() : dayFromToday(offset);

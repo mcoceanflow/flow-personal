@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useEvents } from '@/providers/EventsProvider';
 import { useSettings } from '@/providers/SettingsProvider';
+import { useSelectedDay } from '@/providers/SelectedDayProvider';
 import { MonthGrid } from '@/components/MonthGrid';
 import { SwipeToDelete } from '@/components/SwipeToDelete';
 import { askScope } from '@/components/askScope';
@@ -67,6 +68,8 @@ export default function CalendarScreen() {
   const [pinned, setPinned] = useState<string | null>(null);
   // Flow mode (tap the month): only one-off plans, without the repeating routine.
   const [flow, setFlow] = useState(false);
+  // The day you pick here is the one the Tasks tab shows when you switch over.
+  const { pickDay } = useSelectedDay();
   const shown = useMemo(() => (flow ? oneOffOnly(events) : events), [flow, events]);
   const [refreshing, setRefreshing] = useState(false);
   const [listHeight, setListHeight] = useState(400);
@@ -132,15 +135,17 @@ export default function CalendarScreen() {
       const day = dayAtOffset(list, y + 12);
       if (!day || day === selected) return;
       setSelected(day);
+      pickDay(day);
       if (monthStart(day) !== viewMonth) setViewMonth(monthStart(day));
     },
-    [listed, selected, viewMonth],
+    [listed, selected, viewMonth, pickDay],
   );
 
   const select = useCallback(
     (day: string) => {
       tap();
       setSelected(day);
+      pickDay(day);
       setPinned(day);
       setViewMonth(monthStart(day));
       // Listing a newly pinned day (and dropping the last one) moves sections around, so scroll
@@ -151,7 +156,7 @@ export default function CalendarScreen() {
         if (pending.current?.day === day && offsets.current.has(day)) scrollTo(day, true);
       }, 80);
     },
-    [scrollTo],
+    [scrollTo, pickDay],
   );
 
   // Paging months jumps to that month's first event (or today, or the 1st if it's empty).

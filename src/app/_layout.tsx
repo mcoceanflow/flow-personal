@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { TasksProvider } from '@/providers/TasksProvider';
 import { EventsProvider } from '@/providers/EventsProvider';
 import { SettingsProvider } from '@/providers/SettingsProvider';
+import { SelectedDayProvider } from '@/providers/SelectedDayProvider';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useTheme } from '@/theme';
 
@@ -52,7 +53,9 @@ function SessionScopedProviders({ children }: PropsWithChildren) {
   const key = session?.user.id ?? 'signed-out';
   return (
     <TasksProvider key={key}>
-      <EventsProvider key={key}>{children}</EventsProvider>
+      <EventsProvider key={key}>
+        <SelectedDayProvider>{children}</SelectedDayProvider>
+      </EventsProvider>
     </TasksProvider>
   );
 }

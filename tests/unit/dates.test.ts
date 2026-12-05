@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { afterEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { backdatedCompletion, dayFromToday, dayOf, formatDay, nextWeek, today, tomorrow } from '../../src/lib/dates';
+import { backdatedCompletion, dayFromToday, dayOf, daysFromToday, formatDay, nextWeek, today, tomorrow } from '../../src/lib/dates';
 import { freezeAt } from './helpers';
 
 describe('days and the day rollover (Settings > New day starts at)', () => {
@@ -51,6 +51,12 @@ describe('days and the day rollover (Settings > New day starts at)', () => {
   it('finds next week as the coming Monday', () => {
     unfreeze = freezeAt('2026-12-02T12:00:00'); // Wednesday
     assert.equal(nextWeek(), '2026-12-07');
+  });
+
+  it('counts days from today, including across a daylight saving change', () => {
+    assert.equal(daysFromToday(today()), 0);
+    assert.equal(daysFromToday(dayFromToday(-400)), -400);
+    assert.equal(daysFromToday(dayFromToday(150)), 150);
   });
 });
 

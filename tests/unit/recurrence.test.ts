@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import { describeRecurrence, occurrenceOnOrBefore, weekStart } from '../../src/lib/recurrence';
 
 describe('repeat schedules', () => {
-  it('starts weeks on Monday', () => {
-    assert.equal(weekStart('2026-12-02'), '2026-11-30'); // Wed
-    assert.equal(weekStart('2026-12-06'), '2026-11-30'); // Sun
-    assert.equal(weekStart('2026-11-30'), '2026-11-30'); // Mon
+  it('starts weeks on Sunday', () => {
+    assert.equal(weekStart('2026-12-02'), '2026-11-29'); // Wed
+    assert.equal(weekStart('2026-12-05'), '2026-11-29'); // Sat
+    assert.equal(weekStart('2026-12-06'), '2026-12-06'); // Sun starts a new week
+    assert.equal(weekStart('2026-11-29'), '2026-11-29'); // Sun
   });
 
   it('every week: lands on the start date weekday', () => {

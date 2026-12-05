@@ -195,7 +195,19 @@ with sync_playwright() as p:
     page.get_by_label('Add', exact=True).click(); page.wait_for_timeout(900)
     check('adding an event saves it', any(m == 'POST' and '/events' in u and 'Nopa' in (b or '') for m, u, b in writes), str(writes))
     check('the new event shows in the list', has('Dinner with Sam'))
-    page.get_by_role('tab', name=re.compile('Tasks')).click(); page.wait_for_timeout(600)
+    # The day picked on the Calendar carries over to Tasks
+    if day(9).count():
+        day(9).click(); page.wait_for_timeout(900)
+        page.get_by_role('tab', name=re.compile('Tasks')).click(); page.wait_for_timeout(900)
+        want = datetime.date.fromisoformat(d(9)).strftime('%b %-d')
+        check('switching to Tasks shows the day picked on the Calendar', has(re.compile(want)), want)
+        snap('9b-tasks-from-calendar')
+        page.get_by_label('Back to today').locator('visible=true').first.click(); page.wait_for_timeout(600)
+        page.get_by_role('tab', name=re.compile('Calendar')).click(); page.wait_for_timeout(600)
+        page.get_by_role('tab', name=re.compile('Tasks')).click(); page.wait_for_timeout(600)
+        check('arrows/Today on Tasks are not undone by switching tabs again', has('Today'))
+    else:
+        page.get_by_role('tab', name=re.compile('Tasks')).click(); page.wait_for_timeout(600)
 
     # Settings
     page.get_by_label('Settings').click(); page.wait_for_timeout(800)

@@ -11,7 +11,7 @@ export type Recurrence =
   | { kind: 'weekly'; every: number }
   /** Every month, on the start date's day of the month (the last day in shorter months). */
   | { kind: 'monthly' }
-  /** A goal of `times` days a week, on any days. Weeks run Monday to Sunday. */
+  /** A goal of `times` days a week, on any days. Weeks run Sunday to Saturday. */
   | { kind: 'per_week'; times: number };
 
 const DAY_MS = 86_400_000;
@@ -20,11 +20,10 @@ function daysBetween(a: string, b: string): number {
   return Math.round((fromDayString(b).getTime() - fromDayString(a).getTime()) / DAY_MS);
 }
 
-/** Monday of the week `day` falls in. */
+/** Sunday of the week `day` falls in (weeks run Sunday to Saturday, like the calendar). */
 export function weekStart(day: string): string {
   const d = fromDayString(day);
-  const sinceMonday = (d.getDay() + 6) % 7;
-  return toDayString(addDays(d, -sinceMonday));
+  return toDayString(addDays(d, -d.getDay()));
 }
 
 function lastDayOfMonth(year: number, month: number): number {

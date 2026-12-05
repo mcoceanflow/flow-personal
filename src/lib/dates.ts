@@ -53,6 +53,11 @@ export function dayFromToday(offset: number): string {
   return toDayString(addDays(logicalNow(), offset));
 }
 
+/** How many days `day` is from today (negative = past). Safe across daylight saving changes. */
+export function daysFromToday(day: string): number {
+  return Math.round((fromDayString(day).getTime() - fromDayString(today()).getTime()) / 86_400_000);
+}
+
 /** The day a timestamp counts toward (local time, respecting the day rollover). */
 export function dayOf(iso: string): string {
   return toDayString(new Date(Date.parse(iso) - rolloverHour * 3_600_000));
