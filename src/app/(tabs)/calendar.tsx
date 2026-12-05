@@ -30,6 +30,7 @@ import {
   monthEnd,
   monthStart,
   occurrencesBetween,
+  oneOffOnly,
   type Occurrence,
 } from '@/lib/events';
 import { formatDay, formatLongDay, fromDayString, today as getToday } from '@/lib/dates';
@@ -64,6 +65,9 @@ export default function CalendarScreen() {
   // An empty day that was tapped stays listed (so the list has somewhere to scroll to)
   // until another day is tapped, so the list doesn't jump while scrolling away from it.
   const [pinned, setPinned] = useState<string | null>(null);
+  // Flow mode (tap the month): only one-off plans, without the repeating routine.
+  const [flow, setFlow] = useState(false);
+  const shown = useMemo(() => (flow ? oneOffOnly(events) : events), [flow, events]);
   const [refreshing, setRefreshing] = useState(false);
   const [listHeight, setListHeight] = useState(400);
 
@@ -79,8 +83,8 @@ export default function CalendarScreen() {
   }, [today, viewMonth]);
 
   const occurrences = useMemo(
-    () => occurrencesBetween(events, exceptions, from, to),
-    [events, exceptions, from, to],
+    () => occurrencesBetween(shown, exceptions, from, to),
+    [shown, exceptions, from, to],
   );
   const days = useMemo(() => byDay(occurrences), [occurrences]);
   const busy = useMemo(() => new Set(days.keys()), [days]);
@@ -154,12 +158,24 @@ export default function CalendarScreen() {
   const stepMonth = (n: number) => {
     const month = addMonths(viewMonth, n);
     const end = monthEnd(month);
-    const first = occurrencesBetween(events, exceptions, month, end)[0]?.date;
+    const first = occurrencesBetween(shown, exceptions, month, end)[0]?.date;
     const target = today >= month && today <= end ? today : (first ?? month);
     select(target);
   };
 
   const goToday = () => select(today);
+
+  const toggleFlow = () => {
+    tap();
+    // The list changes under you, so start again from the selected day (and don't let the
+    // jump while it re-lays out move the selection).
+    ignoreScrollUntil.current = Date.now() + 500;
+    setFlow((f) => !f);
+    pending.current = { day: selected, animated: false };
+    setTimeout(() => {
+      if (pending.current?.day === selected && offsets.current.has(selected)) scrollTo(selected, false);
+    }, 80);
+  };
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -190,15 +206,26 @@ export default function CalendarScreen() {
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: theme.background }]}>
       <View style={styles.top}>
         <View style={styles.titleRow}>
-          <Text
-            style={[styles.title, { color: theme.text }]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.7}
-            accessibilityRole="header"
+          <Pressable
+            onPress={toggleFlow}
+            style={styles.flex}
+            accessibilityRole="button"
+            accessibilityLabel={
+              flow
+                ? `${monthTitle(viewMonth)}, one-off events only. Tap to show everything`
+                : `${monthTitle(viewMonth)}. Tap to hide repeating events`
+            }
           >
-            {monthTitle(viewMonth)}
-          </Text>
+            <Text
+              style={[styles.title, { color: flow ? theme.accent : theme.text }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+              testID="month-title"
+            >
+              {monthTitle(viewMonth)}
+            </Text>
+          </Pressable>
           {showToday && (
             <Pressable onPress={goToday} hitSlop={10} accessibilityLabel="Back to today" style={styles.todayBtn}>
               <Text style={{ color: theme.accent, fontSize: 16 }}>Today</Text>
@@ -338,7 +365,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
     gap: spacing.xs,
   },
-  title: { flex: 1, fontSize: 30, fontWeight: '700', letterSpacing: 0.3 },
+  title: { fontSize: 30, fontWeight: '700', letterSpacing: 0.3 },
   todayBtn: { paddingHorizontal: spacing.xs },
   arrow: { width: 32, height: 40, alignItems: 'center', justifyContent: 'center' },
   arrowText: { fontSize: 34, lineHeight: 38, fontWeight: '300' },

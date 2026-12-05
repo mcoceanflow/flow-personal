@@ -4,7 +4,7 @@ import { monthGrid } from '@/lib/events';
 import { fromDayString } from '@/lib/dates';
 import { radius, spacing, useTheme } from '@/theme';
 
-const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 export const CELL_HEIGHT = 40;
 
 type Props = {

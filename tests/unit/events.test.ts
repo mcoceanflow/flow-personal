@@ -6,6 +6,7 @@ import {
   agendaDays,
   byDay,
   occurrenceOf,
+  oneOffOnly,
   dayAtOffset,
   formatTimeRange,
   monthGrid,
@@ -142,6 +143,12 @@ describe('event occurrences', () => {
     assert.equal(addMinutes('23:30', 60), '23:59');
   });
 
+  it('Flow mode keeps only one-off events', () => {
+    const one = ev('Hamilton');
+    const weekly = ev('Training', { recurrence: { kind: 'weekly', every: 1 } });
+    assert.deepEqual(oneOffOnly([one, weekly]).map((e) => e.title), ['Hamilton']);
+  });
+
   it('sorts all-day first, then by time', () => {
     const a = ev('Late', { start_time: '20:00' });
     const b = ev('Early', { start_time: '08:00:00' });
@@ -162,13 +169,14 @@ describe('event occurrences', () => {
 });
 
 describe('calendar layout', () => {
-  it('month grid: whole Monday-Sunday weeks', () => {
+  it('month grid: whole Sunday-Saturday weeks', () => {
     const grid = monthGrid('2026-12-15');
-    assert.equal(grid[0][0], '2026-11-30'); // Monday before Dec 1 (a Tuesday)
-    assert.equal(grid.at(-1)!.at(-1), '2027-01-03');
+    assert.equal(grid[0][0], '2026-11-29'); // Sunday before Dec 1 (a Tuesday)
+    assert.equal(grid.at(-1)!.at(-1), '2027-01-02'); // Saturday after Dec 31
     assert.equal(grid.length, 5);
     assert.ok(grid.every((w) => w.length === 7));
-    assert.equal(monthGrid('2027-02-10').length, 4); // Feb 2027 starts on a Monday
+    assert.equal(monthGrid('2026-02-10').length, 4); // Feb 2026 starts on a Sunday, 28 days
+    assert.equal(monthGrid('2026-11-01')[0][0], '2026-11-01'); // Nov 1 2026 is a Sunday
   });
 
   it('agenda lists busy days plus today and the selected day', () => {

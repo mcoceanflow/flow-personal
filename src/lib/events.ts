@@ -172,6 +172,14 @@ export function addMinutes(t: string, minutes: number): string {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
+/**
+ * The calendar's Flow mode: only one-off events (plans, appointments), leaving out everything
+ * that repeats, including repeating ones moved to another day.
+ */
+export function oneOffOnly(events: CalEvent[]): CalEvent[] {
+  return events.filter((e) => !e.recurrence);
+}
+
 /** Occurrences grouped by day. */
 export function byDay(occurrences: Occurrence[]): Map<string, Occurrence[]> {
   const map = new Map<string, Occurrence[]>();
@@ -201,13 +209,13 @@ export function monthEnd(day: string): string {
 }
 
 /**
- * The month grid for the month `day` is in: whole Monday-to-Sunday weeks, including the
+ * The month grid for the month `day` is in: whole Sunday-to-Saturday weeks, including the
  * neighbouring months' days that fill the first and last week.
  */
 export function monthGrid(day: string): string[][] {
   const first = fromDayString(monthStart(day));
   const last = monthEnd(day);
-  let d = addDays(first, -((first.getDay() + 6) % 7));
+  let d = addDays(first, -first.getDay());
   const weeks: string[][] = [];
   while (toDayString(d) <= last) {
     const week: string[] = [];

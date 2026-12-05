@@ -175,6 +175,15 @@ with sync_playwright() as p:
         check('tapping a day selects it and scrolls the list to it',
               day(9).get_attribute('aria-selected') == 'true' and page.get_by_text('Hamilton').is_visible())
         snap('8-calendar-tapped')
+    first_cell = page.locator('[data-testid^="day-"]').first.get_attribute('data-testid')[4:]
+    check('weeks start on Sunday', datetime.date.fromisoformat(first_cell).weekday() == 6, first_cell)
+    page.get_by_test_id('month-title').click(); page.wait_for_timeout(900)
+    snap('8b-calendar-flow')
+    check('tapping the month hides repeating events and keeps one-offs',
+          not has('Personal training', exact=False) and not has('Guitar lesson', exact=False) and has('Hamilton'))
+    check('the selected day stays selected in Flow mode', day(9).get_attribute('aria-selected') == 'true')
+    check('tapping the month again shows everything',
+          (page.get_by_test_id('month-title').click(), page.wait_for_timeout(900), has('Personal training', exact=False))[-1])
     page.get_by_label('Add event').click(); page.wait_for_timeout(900)
     check('+ opens a new event with title, location, all day and repeat',
           page.get_by_placeholder('Title').count() == 1 and page.get_by_placeholder('Location (optional)').count() == 1
