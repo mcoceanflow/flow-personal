@@ -164,6 +164,7 @@ with sync_playwright() as p:
     page.get_by_role('tab', name=re.compile('Calendar')).click(); page.wait_for_timeout(1200)
     snap('7-calendar')
     day = lambda n: page.get_by_test_id(f'day-{d(n)}')
+    day_attr = lambda iso: page.get_by_test_id(f'day-{iso}').get_attribute('aria-selected')
     check('calendar shows this month with today selected', day(0).count() == 1 and day(0).get_attribute('aria-selected') == 'true')
     check('days with events get a dot', 'has events' in (day(0).get_attribute('aria-label') or '')
           and 'has events' not in (day(2).get_attribute('aria-label') or '') if day(2).count() else True)
@@ -184,6 +185,16 @@ with sync_playwright() as p:
     check('the selected day stays selected in Flow mode', day(9).get_attribute('aria-selected') == 'true')
     check('tapping the month again shows everything',
           (page.get_by_test_id('month-title').click(), page.wait_for_timeout(900), has('Personal training', exact=False))[-1])
+    # Hold the month name to jump to a date years back
+    box = page.get_by_test_id('month-title').bounding_box()
+    page.mouse.move(box['x'] + 20, box['y'] + 10); page.mouse.down(); page.wait_for_timeout(900); page.mouse.up()
+    page.wait_for_timeout(600)
+    check('holding the month name opens Go to date', has('Go to date'))
+    page.get_by_label('Date', exact=True).fill('2023-03-15')
+    page.get_by_label('Go', exact=True).click(); page.wait_for_timeout(1200)
+    check('Go jumps the calendar to that date', has('March 2023') and day_attr('2023-03-15') == 'true')
+    snap('8c-calendar-jumped')
+    page.get_by_label('Back to today').locator('visible=true').first.click(); page.wait_for_timeout(1000)
     page.get_by_label('Add event').click(); page.wait_for_timeout(900)
     check('+ opens a new event with title, location, all day and repeat',
           page.get_by_placeholder('Title').count() == 1 and page.get_by_placeholder('Location (optional)').count() == 1

@@ -20,6 +20,7 @@ import { useEvents } from '@/providers/EventsProvider';
 import { useSettings } from '@/providers/SettingsProvider';
 import { useSelectedDay } from '@/providers/SelectedDayProvider';
 import { MonthGrid } from '@/components/MonthGrid';
+import { GoToDate } from '@/components/GoToDate';
 import { SwipeToDelete } from '@/components/SwipeToDelete';
 import { askScope } from '@/components/askScope';
 import {
@@ -70,6 +71,8 @@ export default function CalendarScreen() {
   const [flow, setFlow] = useState(false);
   // The day you pick here is the one the Tasks tab shows when you switch over.
   const { pickDay } = useSelectedDay();
+  // Hold the month name to jump to any date (handy for going back years).
+  const [jumping, setJumping] = useState(false);
   const shown = useMemo(() => (flow ? oneOffOnly(events) : events), [flow, events]);
   const [refreshing, setRefreshing] = useState(false);
   const [listHeight, setListHeight] = useState(400);
@@ -144,6 +147,9 @@ export default function CalendarScreen() {
   const select = useCallback(
     (day: string) => {
       tap();
+      // Jumping back adds earlier months to the top of the list, which shifts it; don't let
+      // that shift be read as you scrolling to another day.
+      ignoreScrollUntil.current = Date.now() + 700;
       setSelected(day);
       pickDay(day);
       setPinned(day);
@@ -213,12 +219,17 @@ export default function CalendarScreen() {
         <View style={styles.titleRow}>
           <Pressable
             onPress={toggleFlow}
+            onLongPress={() => {
+              if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              setJumping(true);
+            }}
+            delayLongPress={400}
             style={styles.flex}
             accessibilityRole="button"
             accessibilityLabel={
               flow
-                ? `${monthTitle(viewMonth)}, one-off events only. Tap to show everything`
-                : `${monthTitle(viewMonth)}. Tap to hide repeating events`
+                ? `${monthTitle(viewMonth)}, one-off events only. Tap to show everything, hold to go to a date`
+                : `${monthTitle(viewMonth)}. Tap to hide repeating events, hold to go to a date`
             }
           >
             <Text
@@ -320,6 +331,16 @@ export default function CalendarScreen() {
           </View>
         </ScrollView>
       )}
+      <GoToDate
+        key={jumping ? `open-${selected}` : 'closed'}
+        visible={jumping}
+        initial={selected}
+        onClose={() => setJumping(false)}
+        onGo={(day) => {
+          setJumping(false);
+          select(day);
+        }}
+      />
     </SafeAreaView>
   );
 }

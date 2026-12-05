@@ -48,9 +48,17 @@ describe('days and the day rollover (Settings > New day starts at)', () => {
     assert.ok(second > first, 'a later catch-up tick sorts after an earlier one');
   });
 
-  it('finds next week as the coming Monday', () => {
+  it('finds next week as the coming Sunday', () => {
     unfreeze = freezeAt('2026-12-02T12:00:00'); // Wednesday
-    assert.equal(nextWeek(), '2026-12-07');
+    assert.equal(nextWeek(), '2026-12-06');
+  });
+
+  it('next week from a Saturday is tomorrow; from a Sunday, a week ahead', () => {
+    unfreeze = freezeAt('2026-12-05T12:00:00'); // Saturday
+    assert.equal(nextWeek(), '2026-12-06');
+    unfreeze();
+    unfreeze = freezeAt('2026-12-06T12:00:00'); // Sunday
+    assert.equal(nextWeek(), '2026-12-13');
   });
 
   it('counts days from today, including across a daylight saving change', () => {

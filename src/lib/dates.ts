@@ -41,11 +41,10 @@ export function tomorrow(): string {
   return toDayString(addDays(logicalNow(), 1));
 }
 
-/** The coming Monday (or the Monday after, if today is Monday). */
+/** The coming Sunday, when the next week starts (a week ahead, if today is Sunday). */
 export function nextWeek(): string {
   const d = logicalNow();
-  const daysUntilMonday = ((8 - d.getDay()) % 7) || 7;
-  return toDayString(addDays(d, daysUntilMonday));
+  return toDayString(addDays(d, 7 - d.getDay()));
 }
 
 /** The day `offset` days from today (negative = past). */
