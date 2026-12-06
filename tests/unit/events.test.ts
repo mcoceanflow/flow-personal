@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addMinutes,
+  agendaRange,
   agendaDays,
   byDay,
   occurrenceOf,
@@ -208,6 +209,14 @@ describe('calendar layout', () => {
     assert.equal(swipeMonthStep(20, 900), -1);
     assert.equal(swipeMonthStep(-30, -200), 0);
     assert.equal(swipeMonthStep(5, 2000), 0); // barely moved
+  });
+
+  it('the list covers last month to six months ahead, or every one-off event in Flow mode', () => {
+    assert.deepEqual(agendaRange('2026-12-05', '2026-12-01'), { from: '2026-11-01', to: '2027-06-30' });
+    assert.deepEqual(agendaRange('2026-12-05', '2027-09-01'), { from: '2026-11-01', to: '2027-09-30' });
+    const trip = ev('Trip', { start_date: '2027-10-14' });
+    const old = ev('Concert', { start_date: '2024-03-02' });
+    assert.deepEqual(agendaRange('2026-12-05', '2026-12-01', [trip, old]), { from: '2024-03-01', to: '2027-10-31' });
   });
 
   it('formats times', () => {

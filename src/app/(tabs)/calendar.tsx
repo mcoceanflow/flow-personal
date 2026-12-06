@@ -28,6 +28,7 @@ import { askScope } from '@/components/askScope';
 import {
   addMonths,
   agendaDays,
+  agendaRange,
   byDay,
   dayAtOffset,
   formatTimeRange,
@@ -82,15 +83,8 @@ export default function CalendarScreen() {
   const [listHeight, setListHeight] = useState(400);
 
   // The list covers last month to six months ahead, stretched to any month you page to.
-  const from = useMemo(() => {
-    const base = addMonths(today, -1);
-    return viewMonth < base ? viewMonth : base;
-  }, [today, viewMonth]);
-  const to = useMemo(() => {
-    const base = monthEnd(addMonths(today, 6));
-    const end = monthEnd(viewMonth);
-    return end > base ? end : base;
-  }, [today, viewMonth]);
+  // In Flow mode it reaches every one-off event, however far ahead (or back) it is.
+  const { from, to } = useMemo(() => agendaRange(today, viewMonth, flow ? shown : undefined), [today, viewMonth, flow, shown]);
 
   const occurrences = useMemo(
     () => occurrencesBetween(shown, exceptions, from, to),
@@ -339,7 +333,9 @@ export default function CalendarScreen() {
           })}
           {/* Room to scroll the last day up to the top, so the calendar can follow it. */}
           <View style={{ minHeight: Math.max(0, listHeight - 120), paddingTop: spacing.xl }}>
-            <Text style={[styles.end, { color: theme.textMuted }]}>Showing events through {lastMonth}.</Text>
+            <Text style={[styles.end, { color: theme.textMuted }]}>
+              {flow ? 'That’s every one-off event.' : `Showing events through ${lastMonth}.`}
+            </Text>
           </View>
         </ScrollView>
       )}

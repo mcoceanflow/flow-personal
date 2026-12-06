@@ -285,3 +285,20 @@ export function swipeMonthStep(translationY: number, velocityY: number): -1 | 0 
   const dir = far ? translationY : velocityY;
   return dir < 0 ? 1 : -1;
 }
+
+/**
+ * The days the agenda list covers: last month to six months ahead, stretched to the month on
+ * screen. In Flow mode (`oneOffs` given) it stretches to every one-off event, past and future,
+ * so none are left out.
+ */
+export function agendaRange(today: string, viewMonth: string, oneOffs?: CalEvent[]): { from: string; to: string } {
+  let from = addMonths(today, -1);
+  let to = monthEnd(addMonths(today, 6));
+  const stretch = (day: string) => {
+    if (monthStart(day) < from) from = monthStart(day);
+    if (monthEnd(day) > to) to = monthEnd(day);
+  };
+  stretch(viewMonth);
+  for (const e of oneOffs ?? []) stretch(e.start_date);
+  return { from, to };
+}

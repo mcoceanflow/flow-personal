@@ -61,6 +61,7 @@ events = [
     event(1, 'Personal training', d(0), '18:00:00', '19:00:00', 'Gym', weekly),
     event(2, 'Hamilton', d(9), '19:30:00', None, 'Orpheum'),
     event(3, 'Guitar lesson', d(-6), '17:00:00', '18:00:00', None, weekly),
+    event(4, 'Wedding in Maui', d(300)),
 ]
 def exception(i, ev, original, **kw):
     row = dict(id=f'x{i}', user_id=uid, event_id=ev['id'], original_date=original, cancelled=False, date=None,
@@ -191,8 +192,10 @@ with sync_playwright() as p:
         snap('8-calendar-tapped')
     first_cell = page.locator('[data-testid^="day-"]').first.get_attribute('data-testid')[4:]
     check('weeks start on Sunday', datetime.date.fromisoformat(first_cell).weekday() == 6, first_cell)
+    check('the normal list stops about six months out', not has('Wedding in Maui'))
     page.get_by_test_id('month-title').click(); page.wait_for_timeout(900)
     snap('8b-calendar-flow')
+    check('Flow mode lists every one-off event, however far ahead', has('Wedding in Maui') and has('That’s every one-off event.'))
     check('tapping the month hides repeating events and keeps one-offs',
           not has('Personal training', exact=False) and not has('Guitar lesson', exact=False) and has('Hamilton'))
     check('the selected day stays selected in Flow mode', day(9).get_attribute('aria-selected') == 'true')
