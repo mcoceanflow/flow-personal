@@ -38,6 +38,7 @@ function RootStack() {
         <Stack.Screen name="(tabs)" options={{ title: 'Flow', headerShown: false }} />
         <Stack.Screen name="task/[id]" options={{ title: 'Task', presentation: 'modal' }} />
         <Stack.Screen name="event/[id]" options={{ title: 'Event', presentation: 'modal' }} />
+        <Stack.Screen name="place/[id]" options={{ title: 'Place', presentation: 'modal' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings', presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={!session}>

@@ -6,6 +6,8 @@ import { DateTimeField } from '@/components/DateTimeField';
 import { RepeatPicker } from '@/components/RepeatPicker';
 import { askScope } from '@/components/askScope';
 import { PeoplePicker } from '@/components/PeoplePicker';
+import { PlacePicker } from '@/components/PlacePicker';
+import { placeUsage, type PlaceChoice } from '@/lib/places';
 import { choiceKey, peopleByEvent, type PersonChoice } from '@/lib/people';
 import { addMinutes, occurrenceOf, type EventRecurrence } from '@/lib/events';
 import { describeRecurrence, type Recurrence } from '@/lib/recurrence';
@@ -38,6 +40,8 @@ export default function EventScreen() {
     changeFuture,
     deleteFuture,
     setEventPeople,
+    places,
+    ensurePlace,
   } = useEvents();
   const isNew = id === 'new';
   const event = isNew ? undefined : events.find((e) => e.id === id);
@@ -49,7 +53,12 @@ export default function EventScreen() {
   );
 
   const [title, setTitle] = useState(occ?.title ?? '');
-  const [location, setLocation] = useState(occ?.location ?? '');
+  // Where it was: a place in Flow (or a new name, added when you save).
+  const [place, setPlace] = useState<PlaceChoice | null>(() =>
+    occ?.location ? (occ.place_id ? { placeId: occ.place_id, name: occ.location } : { name: occ.location }) : null,
+  );
+  const [pickingPlace, setPickingPlace] = useState(false);
+  const usage = useMemo(() => placeUsage(events, exceptions), [events, exceptions]);
   const [notes, setNotes] = useState(occ?.notes ?? '');
   const [date, setDate] = useState(occ?.date ?? dateParam ?? today());
   const [allDay, setAllDay] = useState(occ ? !occ.start_time : false);
@@ -81,7 +90,8 @@ export default function EventScreen() {
     date,
     start_time: allDay ? null : start,
     end_time: allDay ? null : end,
-    location: location.trim() || null,
+    location: place?.name.trim() || null,
+    place_id: place?.placeId ?? null,
     notes: notes.trim() || null,
   };
   const asEvent: NewEvent = {
@@ -90,8 +100,14 @@ export default function EventScreen() {
     start_time: fields.start_time,
     end_time: fields.end_time,
     location: fields.location,
+    place_id: fields.place_id,
     notes: fields.notes,
     recurrence: repeat,
+  };
+  /** The fields with the place's id, adding the place to Flow first if it's new. */
+  const withPlace = async () => {
+    const place_id = place && !place.placeId ? await ensurePlace(place) : fields.place_id;
+    return { fields: { ...fields, place_id }, asEvent: { ...asEvent, place_id } };
   };
   const canSave = fields.title.length > 0;
 
@@ -102,6 +118,7 @@ export default function EventScreen() {
       fields.start_time !== occ.start_time ||
       fields.end_time !== occ.end_time ||
       fields.location !== occ.location ||
+      (fields.place_id ?? null) !== (occ.place_id ?? null) ||
       fields.notes !== occ.notes);
   const changedRepeat = JSON.stringify(repeat) !== JSON.stringify(event?.recurrence ?? null);
   const changedPeople = who.map(choiceKey).join() !== startPeople.map(choiceKey).join();
@@ -113,15 +130,16 @@ export default function EventScreen() {
     if (!canSave) return;
     if (isNew) {
       router.back();
-      if (who.length) savePeople(await addEvent(asEvent));
-      else addEvent(asEvent);
+      const p = await withPlace();
+      if (who.length) savePeople(await addEvent(p.asEvent));
+      else addEvent(p.asEvent);
       return;
     }
     if (!event || !occ) return;
     if (!event.recurrence) {
-      updateEvent(event.id, asEvent);
-      if (changedPeople) savePeople(event.id);
       router.back();
+      updateEvent(event.id, (await withPlace()).asEvent);
+      if (changedPeople) savePeople(event.id);
       return;
     }
     if (!changedOccurrence && !changedRepeat) {
@@ -134,12 +152,13 @@ export default function EventScreen() {
     const scope = changedRepeat ? 'future' : await askScope('save', occ.title);
     if (!scope) return;
     router.back();
+    const p = await withPlace();
     if (scope === 'one') {
-      changeOccurrence(occ, fields);
+      changeOccurrence(occ, p.fields);
       if (changedPeople) savePeople(event.id);
     } else {
       // The series carrying on from here gets the people (a new series starts with them).
-      savePeople(await changeFuture(occ, asEvent));
+      savePeople(await changeFuture(occ, p.asEvent));
     }
   };
 
@@ -211,14 +230,40 @@ export default function EventScreen() {
         style={[field, styles.titleField]}
         accessibilityLabel="Title"
       />
-      <TextInput
-        value={location}
-        onChangeText={setLocation}
-        placeholder="Location (optional)"
-        placeholderTextColor={theme.textMuted}
-        returnKeyType="done"
-        style={field}
-        accessibilityLabel="Location"
+      <Pressable
+        onPress={() => setPickingPlace(true)}
+        style={[styles.peopleRow, { backgroundColor: theme.surface, borderColor: theme.border }]}
+        accessibilityRole="button"
+        accessibilityLabel={place ? `Place: ${place.name}. Tap to change` : 'Add a place'}
+      >
+        <Text style={[styles.rowLabel, { color: theme.text }]}>Where</Text>
+        <Text style={[styles.peopleText, { color: place ? theme.text : theme.textMuted }]} numberOfLines={2}>
+          {place ? place.name : 'Add a place'}
+        </Text>
+      </Pressable>
+      {place?.placeId && place.placeId === occ?.place_id ? (
+        <Pressable
+          onPress={() => router.push(`/place/${place.placeId}`)}
+          style={styles.placeLink}
+          accessibilityRole="link"
+          accessibilityLabel={`Every event at ${place.name}`}
+        >
+          <Text style={{ color: theme.accent, fontSize: 14 }}>
+            Every event at {place.name} ›
+          </Text>
+        </Pressable>
+      ) : null}
+      <PlacePicker
+        key={pickingPlace ? 'open' : 'closed'}
+        visible={pickingPlace}
+        current={place}
+        places={places}
+        usage={usage}
+        onCancel={() => setPickingPlace(false)}
+        onPick={(choice) => {
+          setPlace(choice);
+          setPickingPlace(false);
+        }}
       />
 
       <Pressable
@@ -346,6 +391,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   peopleText: { flex: 1, fontSize: 16, textAlign: 'right' },
+  placeLink: { marginTop: -spacing.sm, paddingHorizontal: spacing.xs },
   section: { gap: spacing.sm },
   label: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6 },
   hint: { fontSize: 13, lineHeight: 18 },

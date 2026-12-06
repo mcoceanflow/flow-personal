@@ -11,6 +11,7 @@ import { AppState } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import type { CalEvent, EventException, EventPatch, Occurrence, OccurrenceFields } from '@/lib/events';
 import { resolveChoices, type EventPerson, type Person, type PersonChoice } from '@/lib/people';
+import { resolvePlace, type Place, type PlaceChoice } from '@/lib/places';
 import { useAuth } from './AuthProvider';
 
 export type NewEvent = Omit<EventPatch, 'title' | 'start_date'> & { title: string; start_date: string };
@@ -21,6 +22,8 @@ type EventsState = {
   /** Flow's people, and who was at which event. */
   people: Person[];
   eventPeople: EventPerson[];
+  /** Places you've been. */
+  places: Place[];
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
@@ -38,6 +41,13 @@ type EventsState = {
   changeFuture: (occ: Occurrence, next: NewEvent) => Promise<string | null>;
   /** Set who was at an event: adds new people (from contacts or typed names) as needed. */
   setEventPeople: (eventId: string, choices: PersonChoice[]) => Promise<void>;
+  /**
+   * The id of the place chosen in the "Where?" picker, adding it to Flow first if it's new
+   * (null for no place, or if it couldn't be saved).
+   */
+  ensurePlace: (choice: PlaceChoice | null) => Promise<string | null>;
+  /** Rename a place; every event there shows the new name. */
+  renamePlace: (id: string, name: string) => Promise<void>;
   /** Delete this occurrence and all after it. */
   deleteFuture: (occ: Occurrence) => Promise<void>;
 };
@@ -59,6 +69,12 @@ export function EventsProvider({ children }: PropsWithChildren) {
   const [exceptions, setExceptions] = useState<EventException[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [eventPeople, setEventPeopleState] = useState<EventPerson[]>([]);
+  const [places, setPlaces] = useState<Place[]>([]);
+  const placesRef = useRef(places);
+  const commitPlaces = useCallback((next: Place[]) => {
+    placesRef.current = next;
+    setPlaces(next);
+  }, []);
   const peopleRef = useRef(people);
   const linksRef = useRef(eventPeople);
   const commitPeople = useCallback((next: Person[]) => {
@@ -84,18 +100,19 @@ export function EventsProvider({ children }: PropsWithChildren) {
   }, []);
 
   const load = useCallback(async () => {
-    const [e, x, p, l] = await Promise.all([
+    const [e, x, p, l, pl] = await Promise.all([
       supabase.from('events').select('*').order('start_date', { ascending: true }),
       supabase.from('event_exceptions').select('*'),
       supabase.from('people').select('*'),
       supabase.from('event_people').select('*'),
+      supabase.from('places').select('*'),
     ]);
-    return { e, x, p, l };
+    return { e, x, p, l, pl };
   }, []);
 
   const apply = useCallback(
-    ({ e, x, p, l }: Awaited<ReturnType<typeof load>>) => {
-      const err = e.error ?? x.error ?? p.error ?? l.error;
+    ({ e, x, p, l, pl }: Awaited<ReturnType<typeof load>>) => {
+      const err = e.error ?? x.error ?? p.error ?? l.error ?? pl.error;
       if (err) {
         setError(err.message);
       } else {
@@ -104,10 +121,11 @@ export function EventsProvider({ children }: PropsWithChildren) {
         commitExceptions((x.data ?? []) as EventException[]);
         commitPeople((p.data ?? []) as Person[]);
         commitLinks((l.data ?? []) as EventPerson[]);
+        commitPlaces((pl.data ?? []) as Place[]);
       }
       setLoading(false);
     },
-    [commitEvents, commitExceptions, commitPeople, commitLinks],
+    [commitEvents, commitExceptions, commitPeople, commitLinks, commitPlaces],
   );
 
   const refresh = useCallback(async () => {
@@ -156,6 +174,7 @@ export function EventsProvider({ children }: PropsWithChildren) {
         user_id: userId ?? '',
         notes: null,
         location: null,
+        place_id: null,
         start_time: null,
         end_time: null,
         recurrence: null,
@@ -217,6 +236,7 @@ export function EventsProvider({ children }: PropsWithChildren) {
         end_time: null,
         title: null,
         location: null,
+        place_id: null,
         notes: null,
         ...fields,
       };
@@ -319,6 +339,40 @@ export function EventsProvider({ children }: PropsWithChildren) {
     [commitLinks, commitPeople, refresh, run, userId],
   );
 
+  const ensurePlace = useCallback(
+    async (choice: PlaceChoice | null) => {
+      const resolved = resolvePlace(choice, placesRef.current);
+      if (!resolved) return null;
+      if (resolved.placeId) return resolved.placeId;
+      const { data, error: err } = await supabase.from('places').insert({ name: resolved.name }).select().single();
+      if (err || !data) {
+        setError(message(err ?? 'Could not add the place'));
+        refresh();
+        return null;
+      }
+      commitPlaces([...placesRef.current, data as Place]);
+      return (data as Place).id;
+    },
+    [commitPlaces, refresh],
+  );
+
+  const renamePlace = useCallback(
+    async (id: string, raw: string) => {
+      const name = raw.trim();
+      if (!name) return;
+      commitPlaces(placesRef.current.map((p) => (p.id === id ? { ...p, name } : p)));
+      // The events keep the name in `location` too, for everything that shows it.
+      commitEvents(eventsRef.current.map((e) => (e.place_id === id ? { ...e, location: name } : e)));
+      commitExceptions(exceptionsRef.current.map((x) => (x.place_id === id ? { ...x, location: name } : x)));
+      await run(
+        () => supabase.from('places').update({ name }).eq('id', id),
+        () => supabase.from('events').update({ location: name }).eq('place_id', id),
+        () => supabase.from('event_exceptions').update({ location: name }).eq('place_id', id),
+      );
+    },
+    [commitEvents, commitExceptions, commitPlaces, run],
+  );
+
   const deleteFuture = useCallback(
     async (occ: Occurrence) => {
       if (occ.originalDate <= occ.event.start_date) return deleteEvent(occ.event.id);
@@ -334,6 +388,7 @@ export function EventsProvider({ children }: PropsWithChildren) {
         exceptions,
         people,
         eventPeople,
+        places,
         loading,
         error,
         refresh,
@@ -345,6 +400,8 @@ export function EventsProvider({ children }: PropsWithChildren) {
         changeFuture,
         deleteFuture,
         setEventPeople,
+        ensurePlace,
+        renamePlace,
       }}
     >
       {children}

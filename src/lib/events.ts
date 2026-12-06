@@ -15,6 +15,8 @@ export type CalEvent = {
   title: string;
   notes: string | null;
   location: string | null;
+  /** The place it's at (see lib/places.ts); `location` then holds the place's name. */
+  place_id?: string | null;
   /** The day it's on; for a repeating event, the first occurrence. */
   start_date: string;
   /** Null = all day. */
@@ -28,7 +30,7 @@ export type CalEvent = {
 };
 
 export type EventPatch = Partial<
-  Pick<CalEvent, 'title' | 'notes' | 'location' | 'start_date' | 'start_time' | 'end_time' | 'recurrence' | 'ended_on'>
+  Pick<CalEvent, 'title' | 'notes' | 'location' | 'place_id' | 'start_date' | 'start_time' | 'end_time' | 'recurrence' | 'ended_on'>
 >;
 
 /** One occurrence of a repeating event, cancelled or changed (see migration 0009). */
@@ -43,6 +45,7 @@ export type EventException = {
   end_time: string | null;
   title: string | null;
   location: string | null;
+  place_id?: string | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
@@ -55,6 +58,7 @@ export type OccurrenceFields = {
   start_time: string | null;
   end_time: string | null;
   location: string | null;
+  place_id: string | null;
   notes: string | null;
 };
 
@@ -121,6 +125,7 @@ export function occurrencesBetween(
       start_time: hhmm(e.start_time),
       end_time: hhmm(e.end_time),
       location: e.location,
+      place_id: e.place_id ?? null,
       notes: e.notes,
     });
     // The series' own days, skipping any that have an exception.
@@ -144,6 +149,7 @@ export function occurrencesBetween(
         start_time: hhmm(x.start_time),
         end_time: hhmm(x.end_time),
         location: x.location,
+        place_id: x.place_id ?? null,
         notes: x.notes,
       });
     }

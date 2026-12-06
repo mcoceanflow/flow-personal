@@ -199,5 +199,41 @@ await check('cleans up people (deleting the event keeps the people, removes the 
   must(await supabase.from('people').delete().in('id', people.map((p) => p.id)));
 });
 
+// Places (migration 0011)
+let venue;
+let show;
+await check('adds a place and an event there, and renames the place', async () => {
+  venue = must(await supabase.from('places').insert({ name: '__check Fox' }).select().single());
+  show = must(
+    await supabase
+      .from('events')
+      .insert({ title: '__check show', start_date: today, location: venue.name, place_id: venue.id })
+      .select()
+      .single(),
+  );
+  must(await supabase.from('places').update({ name: '__check Fox Theatre' }).eq('id', venue.id));
+  must(await supabase.from('events').update({ location: '__check Fox Theatre' }).eq('place_id', venue.id));
+  const here = must(await supabase.from('events').select('id, location').eq('place_id', venue.id));
+  assert(here.length === 1 && here[0].location === '__check Fox Theatre', JSON.stringify(here));
+});
+
+await check('cannot put an event at a place that is not its own', async () => {
+  const r = await supabase
+    .from('events')
+    .insert({ title: '__check nowhere', start_date: today, place_id: '00000000-0000-0000-0000-000000000000' })
+    .select();
+  if (!r.error) {
+    for (const row of r.data ?? []) must(await supabase.from('events').delete().eq('id', row.id));
+    throw new Error('the database accepted it');
+  }
+});
+
+await check('cleans up places (deleting a place keeps its events)', async () => {
+  must(await supabase.from('places').delete().eq('id', venue.id));
+  const kept = must(await supabase.from('events').select('id, place_id').eq('id', show.id));
+  assert(kept.length === 1 && kept[0].place_id === null, JSON.stringify(kept));
+  must(await supabase.from('events').delete().eq('id', show.id));
+});
+
 console.log(failures.length ? `\n${failures.length} failed` : '\nAll database checks passed');
 process.exit(failures.length ? 1 : 0);

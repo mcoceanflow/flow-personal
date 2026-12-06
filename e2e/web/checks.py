@@ -52,8 +52,15 @@ tasks = [
 ]
 completions = [dict(id='c1', user_id=uid, task_id=tid(11), day=d(0), completed_at=iso(0, 9)),
                dict(id='c2', user_id=uid, task_id=tid(10), day=d(-2), completed_at=iso(-2, 9))]
+places = [
+    dict(id='pl1', user_id=uid, name='Gym', address=None, latitude=None, longitude=None, maps_id=None,
+         created_at=iso(-3, 9), updated_at=iso(-3, 9)),
+    dict(id='pl2', user_id=uid, name='Orpheum', address=None, latitude=None, longitude=None, maps_id=None,
+         created_at=iso(-3, 9), updated_at=iso(-3, 9)),
+]
+place_ids = {p['name']: p['id'] for p in places}
 def event(i, title, start, t=None, end=None, location=None, recurrence=None):
-    return dict(id=f'e{i}', user_id=uid, title=title, notes=None, location=location, start_date=start,
+    return dict(id=f'e{i}', user_id=uid, title=title, notes=None, location=location, place_id=place_ids.get(location), start_date=start,
                 start_time=t, end_time=end, recurrence=recurrence, ended_on=None,
                 created_at=iso(-3, 9), updated_at=iso(-3, 9))
 weekly = {'kind': 'weekly', 'every': 1}
@@ -62,6 +69,7 @@ events = [
     event(2, 'Hamilton', d(9), '19:30:00', None, 'Orpheum'),
     event(3, 'Guitar lesson', d(-6), '17:00:00', '18:00:00', None, weekly),
     event(4, 'Wedding in Maui', d(300)),
+    event(5, 'Wicked', d(-400), '19:30:00', None, 'Orpheum'),
 ]
 def exception(i, ev, original, **kw):
     row = dict(id=f'x{i}', user_id=uid, event_id=ev['id'], original_date=original, cancelled=False, date=None,
@@ -78,7 +86,7 @@ event_people = [
     dict(event_id='e2', person_id='pp2', user_id=uid, created_at=iso(-2, 10)),
 ]
 event_exceptions = [
-    exception(1, events[0], d(7), date=d(8), start_time='18:00:00', end_time='19:00:00', title='Personal training', location='Gym'),
+    exception(1, events[0], d(7), date=d(8), start_time='18:00:00', end_time='19:00:00', title='Personal training', location='Gym', place_id='pl1'),
     exception(2, events[2], d(1), cancelled=True),
 ]
 session = dict(access_token='x', refresh_token='y', token_type='bearer', expires_in=3600,
@@ -99,7 +107,8 @@ with sync_playwright() as p:
     def rest(r):
         url = r.request.url
         if r.request.method == 'GET':
-            rows = (completions if 'task_completions' in url else event_exceptions if 'event_exceptions' in url
+            rows = (completions if 'task_completions' in url else places if '/places' in url
+                    else event_exceptions if 'event_exceptions' in url
                     else event_people if 'event_people' in url else people if '/people' in url
                     else events if '/events' in url else tasks)
             return r.fulfill(status=200, json=rows, headers={'access-control-allow-origin': '*'})
@@ -108,6 +117,10 @@ with sync_playwright() as p:
             rows = json.loads(r.request.post_data or '[]')
             rows = [dict(id=f'new{i}', user_id=uid, created_at=iso(0, 9), updated_at=iso(0, 9), **row) for i, row in enumerate(rows)]
             return r.fulfill(status=201, json=rows, headers={'access-control-allow-origin': '*'})
+        if r.request.method == 'POST' and '/places' in url:  # insert(...).select().single()
+            row = dict(id='newplace', user_id=uid, address=None, latitude=None, longitude=None, maps_id=None,
+                       created_at=iso(0, 9), updated_at=iso(0, 9), **json.loads(r.request.post_data or '{}'))
+            return r.fulfill(status=201, json=row, headers={'access-control-allow-origin': '*'})
         if r.request.method == 'POST' and '/events' in url:  # insert(...).select().single()
             row = event(99, 'new', d(0)); row.update(json.loads(r.request.post_data or '{}'))
             return r.fulfill(status=201, json=row, headers={'access-control-allow-origin': '*'})
@@ -233,15 +246,24 @@ with sync_playwright() as p:
     day(0).click(); page.wait_for_timeout(600)
     check('a tap on a day still selects it', day(0).get_attribute('aria-selected') == 'true')
     page.get_by_label('Add event').click(); page.wait_for_timeout(900)
-    check('+ opens a new event with title, location, all day and repeat',
-          page.get_by_placeholder('Title').count() == 1 and page.get_by_placeholder('Location (optional)').count() == 1
+    check('+ opens a new event with title, place, all day and repeat',
+          page.get_by_placeholder('Title').count() == 1 and page.get_by_label('Add a place').count() == 1
           and has('All day') and has('Every 2 weeks') and not has('Days a week'))
     snap('9-new-event')
     writes.clear()
     page.get_by_placeholder('Title').fill('Dinner with Sam')
-    page.get_by_placeholder('Location (optional)').fill('Nopa')
-    page.get_by_label('Add', exact=True).click(); page.wait_for_timeout(900)
-    check('adding an event saves it', any(m == 'POST' and '/events' in u and 'Nopa' in (b or '') for m, u, b in writes), str(writes))
+    page.get_by_label('Add a place').click(); page.wait_for_timeout(900)
+    check('Where? lists recent places', has('Where?') and has('Recent places') and has('Orpheum') and has('Gym'))
+    page.get_by_label('Search places').fill('orpheum'); page.wait_for_timeout(300)
+    check('typing a place you have offers it, not a new one', has('Orpheum') and not has('Add “orpheum”'))
+    page.get_by_label('Search places').fill('Nopa'); page.wait_for_timeout(300)
+    snap('9d-where')
+    page.get_by_text('Add “Nopa”').click(); page.wait_for_timeout(600)
+    check('the picked place shows on the event', page.get_by_label('Place: Nopa. Tap to change').count() == 1)
+    page.get_by_label('Add', exact=True).click(); page.wait_for_timeout(1200)
+    check('adding an event with a new place adds the place, then the event there',
+          any(m == 'POST' and '/places' in u and 'Nopa' in (b or '') for m, u, b in writes)
+          and any(m == 'POST' and '/events' in u and 'newplace' in (b or '') and 'Nopa' in (b or '') for m, u, b in writes), str(writes))
     check('the new event shows in the list', has('Dinner with Sam'))
     # People at events
     check('the list shows who was at an event', has('with Sam Lee & Alex Kim'))
@@ -264,6 +286,24 @@ with sync_playwright() as p:
     check('saving unlinks the removed person',
           any(m == 'DELETE' and 'event_people' in u and 'pp2' in u for m, u, b in writes), str(writes))
     check('the list shows the new people', has('with Sam Lee & Jordan'))
+    # Every event at a place
+    page.get_by_text('Hamilton').first.click(); page.wait_for_timeout(900)
+    check('the event screen shows its place', page.get_by_label('Place: Orpheum. Tap to change').count() == 1)
+    page.get_by_label('Every event at Orpheum').click(); page.wait_for_timeout(1000)
+    snap('9e-place')
+    check('the place page lists past and upcoming events there',
+          has('Wicked') and has('Hamilton') and has('Coming up') and has(re.compile('^1 event here since')))
+    # (Place rows' labels end in a full date; the calendar underneath, still in the page on web, doesn't.)
+    check('the place page leaves out events elsewhere',
+          page.get_by_label(re.compile(r'^Wicked, \w+ \d+, \d{4}')).count() == 1
+          and page.get_by_label(re.compile(r'^Personal training, \w+ \d+, \d{4}')).count() == 0)
+    writes.clear()
+    page.get_by_label('Place name').fill('Orpheum Theatre'); page.get_by_label('Place name').blur(); page.wait_for_timeout(900)
+    check('renaming a place renames it everywhere',
+          any(m == 'PATCH' and '/places' in u and 'Orpheum Theatre' in (b or '') for m, u, b in writes)
+          and any(m == 'PATCH' and '/events' in u and 'place_id=eq.pl2' in u for m, u, b in writes), str(writes))
+    page.go_back(); page.wait_for_timeout(600)
+    page.go_back(); page.wait_for_timeout(800)
     # The day picked on the Calendar carries over to Tasks
     if day(9).count():
         day(9).click(); page.wait_for_timeout(900)

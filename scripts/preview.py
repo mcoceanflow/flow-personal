@@ -47,8 +47,11 @@ completions = [
     dict(id='c2', user_id=uid, task_id=tasks[11]['id'], day=d(-1), completed_at=iso(-1, 7)),
     dict(id='c3', user_id=uid, task_id=tasks[12]['id'], day=d(0), completed_at=iso(0, 9)),  # scales done today
 ]
+places = [dict(id=f'pl{i}', user_id=uid, name=n, address=None, latitude=None, longitude=None, maps_id=None,
+               created_at=iso(-3, 9), updated_at=iso(-3, 9)) for i, n in enumerate(['Gym', 'Orpheum', 'Main St Dental'])]
+place_ids = {p['name']: p['id'] for p in places}
 def event(i, title, start, t=None, end=None, location=None, recurrence=None):
-    return dict(id=f'e{i}', user_id=uid, title=title, notes=None, location=location, start_date=start,
+    return dict(id=f'e{i}', user_id=uid, title=title, notes=None, location=location, place_id=place_ids.get(location), start_date=start,
                 start_time=t, end_time=end, recurrence=recurrence, ended_on=None,
                 created_at=iso(-3, 9), updated_at=iso(-3, 9))
 weekly = {'kind': 'weekly', 'every': 1}
@@ -58,6 +61,9 @@ events = [
     event(3, 'Guitar lesson', d(-6), '17:00:00', '18:00:00', None, weekly),
     event(4, "Mom's birthday", d(4)),
     event(5, 'Dentist', d(1), '09:30:00', '10:30:00', 'Main St Dental'),
+    event(6, 'Wicked', d(-400), '19:30:00', None, 'Orpheum'),
+    event(7, 'The Book of Mormon', d(-120), '20:00:00', None, 'Orpheum'),
+    event(8, 'Dear Evan Hansen', d(-30), '19:30:00', None, 'Orpheum'),
 ]
 people = [
     dict(id='pp1', user_id=uid, name='Sam Lee', contact_id=None, created_at=iso(-2, 9), updated_at=iso(-2, 9)),
@@ -69,7 +75,7 @@ event_people = [
 ]
 event_exceptions = [
     dict(id='x1', user_id=uid, event_id='e1', original_date=d(7), cancelled=False, date=d(8), start_time='18:00:00',
-         end_time='19:00:00', title='Personal training', location='Gym', notes=None, created_at=iso(-1, 9), updated_at=iso(-1, 9)),
+         end_time='19:00:00', title='Personal training', location='Gym', place_id='pl0', notes=None, created_at=iso(-1, 9), updated_at=iso(-1, 9)),
     dict(id='x2', user_id=uid, event_id='e3', original_date=d(1), cancelled=True, date=None, start_time=None,
          end_time=None, title=None, location=None, notes=None, created_at=iso(-1, 9), updated_at=iso(-1, 9)),
 ]
@@ -84,7 +90,7 @@ with sync_playwright() as p:
     ctx.add_init_script(f"localStorage.setItem('sb-demo-auth-token', {json.dumps(json.dumps(session))})")
     def rest(r):
         u = r.request.url
-        rows = ((completions if 'task_completions' in u else event_exceptions if 'event_exceptions' in u
+        rows = ((completions if 'task_completions' in u else places if '/places' in u else event_exceptions if 'event_exceptions' in u
                     else event_people if 'event_people' in u else people if '/people' in u
                  else events if '/events' in u else tasks) if r.request.method == 'GET' else [])
         r.fulfill(status=200, json=rows, headers={'access-control-allow-origin': '*'})
@@ -151,6 +157,11 @@ with sync_playwright() as p:
     page.go_back(); page.wait_for_timeout(600)
     page.get_by_text('Hamilton').first.click(); page.wait_for_timeout(900)
     page.screenshot(path=f'{out}/7c-event-with-people.png')
+    page.get_by_label('Place: Orpheum. Tap to change').click(); page.wait_for_timeout(900)
+    page.screenshot(path=f'{out}/7d-where.png')
+    page.get_by_text('Cancel').last.click(); page.wait_for_timeout(600)
+    page.get_by_label('Every event at Orpheum').click(); page.wait_for_timeout(1000)
+    page.screenshot(path=f'{out}/7e-place.png')
     page.set_viewport_size({'width': 393, 'height': 852})
     print('errors:', errors[:5])
     b.close()

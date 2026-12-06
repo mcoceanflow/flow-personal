@@ -1,0 +1,150 @@
+import { useMemo, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { isKnownPlace, matchPlaces, eventsLabel, type Place, type PlaceChoice } from '@/lib/places';
+import { radius, spacing, useTheme } from '@/theme';
+
+type Props = {
+  visible: boolean;
+  /** The place already chosen, if any. */
+  current: PlaceChoice | null;
+  places: Place[];
+  usage: Map<string, { count: number; last: string }>;
+  /** A place, or null to clear it. */
+  onPick: (choice: PlaceChoice | null) => void;
+  onCancel: () => void;
+};
+
+/**
+ * "Where?": pick a place you've been before, or type a new one. Picking one you've used keeps
+ * all its events together, however you'd have typed the name. Remounted each time it opens.
+ */
+export function PlacePicker({ visible, current, places, usage, onPick, onCancel }: Props) {
+  const theme = useTheme();
+  const [query, setQuery] = useState('');
+  const matches = useMemo(() => matchPlaces(places, query, usage), [places, query, usage]);
+  const typed = query.trim();
+  const canAdd = typed.length > 0 && !isKnownPlace(places, typed);
+
+  const pickTyped = () => {
+    if (!typed) return;
+    // Typing a place you already have picks that one.
+    const known = places.find((p) => p.name.trim().toLowerCase() === typed.toLowerCase());
+    onPick(known ? { placeId: known.id, name: known.name } : { name: typed });
+  };
+
+  const row = (key: string, name: string, selected: boolean, onPress: () => void, sub?: string) => (
+    <Pressable
+      key={key}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, { borderBottomColor: theme.border, opacity: pressed ? 0.6 : 1 }]}
+      accessibilityRole="button"
+      accessibilityLabel={name}
+    >
+      <View style={styles.flex}>
+        <Text style={[styles.name, { color: theme.text }]}>{name}</Text>
+        {sub ? <Text style={[styles.sub, { color: theme.textMuted }]}>{sub}</Text> : null}
+      </View>
+      {selected ? <Text style={{ color: theme.accent, fontSize: 17, fontWeight: '700' }}>✓</Text> : null}
+    </Pressable>
+  );
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onCancel}>
+      <SafeAreaView edges={['bottom']} style={[styles.flex, { backgroundColor: theme.background }]}>
+        <View style={[styles.header, { borderBottomColor: theme.border }]}>
+          <Pressable onPress={onCancel} hitSlop={12}>
+            <Text style={{ color: theme.accent, fontSize: 16 }}>Cancel</Text>
+          </Pressable>
+          <Text style={[styles.heading, { color: theme.text }]}>Where?</Text>
+          <View style={styles.headerSpacer} />
+        </View>
+
+        <View style={styles.searchWrap}>
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            onSubmitEditing={pickTyped}
+            placeholder="Search or type a place"
+            placeholderTextColor={theme.textMuted}
+            autoFocus
+            autoCorrect={false}
+            returnKeyType="done"
+            style={[styles.search, { color: theme.text, backgroundColor: theme.surface, borderColor: theme.border }]}
+            accessibilityLabel="Search places"
+          />
+        </View>
+
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
+          {canAdd ? row('typed', `Add “${typed}”`, false, pickTyped, 'A new place') : null}
+
+          {matches.length > 0 && (
+            <>
+              <Text style={[styles.section, { color: theme.textMuted }]}>
+                {query.trim() ? 'Places you’ve been' : 'Recent places'}
+              </Text>
+              {matches.map((p) => {
+                const n = usage.get(p.id)?.count ?? 0;
+                return row(
+                  p.id,
+                  p.name,
+                  current?.placeId === p.id,
+                  () => onPick({ placeId: p.id, name: p.name }),
+                  n ? eventsLabel(n) : undefined,
+                );
+              })}
+            </>
+          )}
+
+          {!places.length && !typed ? (
+            <Text style={[styles.sub, styles.note, { color: theme.textMuted }]}>
+              Type the name of a place. Next time it’ll be here to pick, so every event there stays together.
+            </Text>
+          ) : null}
+
+          {current ? (
+            <Pressable onPress={() => onPick(null)} style={styles.clear} accessibilityRole="button">
+              <Text style={{ color: theme.danger, fontSize: 16 }}>No place</Text>
+            </Pressable>
+          ) : null}
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  headerSpacer: { width: 52 },
+  heading: { fontSize: 17, fontWeight: '600' },
+  searchWrap: { padding: spacing.lg, paddingBottom: spacing.sm },
+  search: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, fontSize: 16 },
+  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl * 2 },
+  section: {
+    fontSize: 13,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    marginTop: spacing.lg,
+    marginBottom: spacing.xs,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  name: { fontSize: 16 },
+  sub: { fontSize: 13, marginTop: 2, lineHeight: 18 },
+  note: { marginTop: spacing.lg },
+  clear: { alignItems: 'center', paddingVertical: spacing.lg, marginTop: spacing.md },
+});
