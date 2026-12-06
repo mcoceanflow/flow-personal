@@ -48,6 +48,8 @@ type EventsState = {
   ensurePlace: (choice: PlaceChoice | null) => Promise<string | null>;
   /** Rename a place; every event there shows the new name. */
   renamePlace: (id: string, name: string) => Promise<void>;
+  /** Rename someone in Flow (shows everywhere they're listed; their phone contact isn't changed). */
+  renamePerson: (id: string, name: string) => Promise<void>;
   /** Delete this occurrence and all after it. */
   deleteFuture: (occ: Occurrence) => Promise<void>;
 };
@@ -380,6 +382,16 @@ export function EventsProvider({ children }: PropsWithChildren) {
     [commitEvents, commitExceptions, commitPlaces, run],
   );
 
+  const renamePerson = useCallback(
+    async (id: string, raw: string) => {
+      const name = raw.trim();
+      if (!name) return;
+      commitPeople(peopleRef.current.map((p) => (p.id === id ? { ...p, name } : p)));
+      await run(() => supabase.from('people').update({ name }).eq('id', id));
+    },
+    [commitPeople, run],
+  );
+
   const deleteFuture = useCallback(
     async (occ: Occurrence) => {
       if (occ.originalDate <= occ.event.start_date) return deleteEvent(occ.event.id);
@@ -409,6 +421,7 @@ export function EventsProvider({ children }: PropsWithChildren) {
         setEventPeople,
         ensurePlace,
         renamePlace,
+        renamePerson,
       }}
     >
       {children}

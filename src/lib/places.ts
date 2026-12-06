@@ -105,6 +105,21 @@ export function placeHistory(
   // Only events that are, or have a changed occurrence, at this place.
   const ids = new Set(events.filter((e) => e.place_id === placeId).map((e) => e.id));
   for (const x of exceptions) if (x.place_id === placeId) ids.add(x.event_id);
+  return eventHistory(ids, events, exceptions, today, upcomingLimit, (o) => o.place_id === placeId);
+}
+
+/**
+ * Every occurrence of the given events (series), split into past (newest first, today counts as
+ * past) and the next few coming up. `keep` filters single occurrences (e.g. only those at a place).
+ */
+export function eventHistory(
+  ids: Set<string>,
+  events: CalEvent[],
+  exceptions: EventException[],
+  today: string,
+  upcomingLimit = 5,
+  keep: (o: Occurrence) => boolean = () => true,
+): { past: Occurrence[]; upcoming: Occurrence[] } {
   const relevant = events.filter((e) => ids.has(e.id));
   if (!relevant.length) return { past: [], upcoming: [] };
   let from = today;
@@ -113,15 +128,15 @@ export function placeHistory(
   let to = toDayString(addDays(fromDayString(today), 366));
   for (const e of relevant) if (!e.recurrence && e.start_date > to) to = e.start_date;
   for (const x of exceptions) if (ids.has(x.event_id) && x.date && x.date > to) to = x.date;
-  const here = occurrencesBetween(
+  const all = occurrencesBetween(
     relevant,
     exceptions.filter((x) => ids.has(x.event_id)),
     from,
     to,
-  ).filter((o) => o.place_id === placeId);
+  ).filter(keep);
   return {
-    past: here.filter((o) => o.date <= today).reverse(),
-    upcoming: here.filter((o) => o.date > today).slice(0, upcomingLimit),
+    past: all.filter((o) => o.date <= today).reverse(),
+    upcoming: all.filter((o) => o.date > today).slice(0, upcomingLimit),
   };
 }
 

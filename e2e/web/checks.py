@@ -84,6 +84,7 @@ people = [
 event_people = [
     dict(event_id='e2', person_id='pp1', user_id=uid, created_at=iso(-2, 9)),
     dict(event_id='e2', person_id='pp2', user_id=uid, created_at=iso(-2, 10)),
+    dict(event_id='e5', person_id='pp1', user_id=uid, created_at=iso(-2, 11)),
 ]
 event_exceptions = [
     exception(1, events[0], d(7), date=d(8), start_time='18:00:00', end_time='19:00:00', title='Personal training', location='Gym', place_id='pl1'),
@@ -302,6 +303,22 @@ with sync_playwright() as p:
     check('renaming a place renames it everywhere',
           any(m == 'PATCH' and '/places' in u and 'Orpheum Theatre' in (b or '') for m, u, b in writes)
           and any(m == 'PATCH' and '/events' in u and 'place_id=eq.pl2' in u for m, u, b in writes), str(writes))
+    page.go_back(); page.wait_for_timeout(600)
+    # Every event with a person
+    snap('9f-event-people-links')
+    page.get_by_label('Every event with Sam Lee').click(); page.wait_for_timeout(1000)
+    snap('9f-person')
+    check('the person page lists events together, past and coming up',
+          has(re.compile('^1 event together since')) and has('Coming up')
+          and page.get_by_label(re.compile(r'^Wicked, \w+ \d+, \d{4}')).count() == 1
+          and page.get_by_label(re.compile(r'^Hamilton, \w+ \d+, \d{4}')).count() == 1)
+    check('the person page shows who else was there', has('also with Jordan', exact=False))
+    check('the person page leaves out events without them',
+          page.get_by_label(re.compile(r'^Personal training, \w+ \d+, \d{4}')).count() == 0)
+    writes.clear()
+    page.get_by_label("Person's name").fill('Sam Lee-Park'); page.get_by_label("Person's name").blur(); page.wait_for_timeout(900)
+    check('renaming a person saves the new name',
+          any(m == 'PATCH' and '/people' in u and 'Sam Lee-Park' in (b or '') for m, u, b in writes), str(writes))
     page.go_back(); page.wait_for_timeout(600)
     page.go_back(); page.wait_for_timeout(800)
     # The day picked on the Calendar carries over to Tasks

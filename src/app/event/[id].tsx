@@ -123,6 +123,8 @@ export default function EventScreen() {
   const changedRepeat = JSON.stringify(repeat) !== JSON.stringify(event?.recurrence ?? null);
   // A person newly linked to a phone contact counts as a change too, so the link gets saved.
   const whoKey = (list: PersonChoice[]) => list.map((c) => `${choiceKey(c)}${c.contactId ? `+${c.contactId}` : ''}`).join();
+  // People already saved on this event (and still picked) link to their page.
+  const savedPeople = who.filter((c) => c.personId && startPeople.some((s) => s.personId === c.personId));
   const changedPeople = whoKey(who) !== whoKey(startPeople);
   const savePeople = (eventId: string | null) => {
     if (eventId && (changedPeople || who.length)) setEventPeople(eventId, who);
@@ -279,6 +281,22 @@ export default function EventScreen() {
           {who.length ? who.map((c) => c.name).join(', ') : 'Who was there?'}
         </Text>
       </Pressable>
+      {savedPeople.length > 0 ? (
+        <View style={[styles.placeLink, styles.personLinks]}>
+          <Text style={{ color: theme.textMuted, fontSize: 14 }}>Every event with</Text>
+          {savedPeople.map((c) => (
+            <Pressable
+              key={c.personId}
+              onPress={() => router.push(`/person/${c.personId}`)}
+              hitSlop={6}
+              accessibilityRole="link"
+              accessibilityLabel={`Every event with ${c.name}`}
+            >
+              <Text style={{ color: theme.accent, fontSize: 14 }}>{c.name} ›</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       {occ?.repeating && who.length > 0 ? (
         <Text style={[styles.hint, { color: theme.textMuted, marginTop: -spacing.sm }]}>
           People show on every time this event repeats.
@@ -394,6 +412,7 @@ const styles = StyleSheet.create({
   },
   peopleText: { flex: 1, fontSize: 16, textAlign: 'right' },
   placeLink: { marginTop: -spacing.sm, paddingHorizontal: spacing.xs },
+  personLinks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.xs },
   section: { gap: spacing.sm },
   label: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6 },
   hint: { fontSize: 13, lineHeight: 18 },

@@ -1,4 +1,6 @@
 /** People you've added in Flow and who was at which event. Pure functions, unit tested. */
+import type { CalEvent, EventException, Occurrence } from './events';
+import { eventHistory } from './places';
 
 export type Person = {
   id: string;
@@ -116,4 +118,20 @@ export function findNewContact(
   if (same.length === 1) return same[0].id;
   if (same.length === 0 && fresh.length === 1) return fresh[0].id;
   return null;
+}
+
+/**
+ * Every time you were with someone: each occurrence of the events they're on (people belong to
+ * a whole series, so a repeating event counts every time), past newest first, then what's coming.
+ */
+export function personHistory(
+  personId: string,
+  links: EventPerson[],
+  events: CalEvent[],
+  exceptions: EventException[],
+  today: string,
+  upcomingLimit = 5,
+): { past: Occurrence[]; upcoming: Occurrence[] } {
+  const ids = new Set(links.filter((l) => l.person_id === personId).map((l) => l.event_id));
+  return eventHistory(ids, events, exceptions, today, upcomingLimit);
 }

@@ -1,0 +1,91 @@
+import { useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { useEvents } from '@/providers/EventsProvider';
+import { formatTimeRange, type Occurrence } from '@/lib/events';
+import { eventsLabel } from '@/lib/places';
+import { peopleByEvent, personHistory, withNames } from '@/lib/people';
+import { today } from '@/lib/dates';
+import { EventHistory, longDate } from '@/components/EventHistory';
+import { spacing, useTheme } from '@/theme';
+
+/** A person: every event you've been to together, newest first, and what's coming up. */
+export default function PersonScreen() {
+  const theme = useTheme();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { people, events, exceptions, eventPeople, renamePerson } = useEvents();
+  const person = people.find((p) => p.id === id);
+  const [name, setName] = useState(person?.name ?? '');
+  const now = today();
+  const { past, upcoming } = useMemo(
+    () => (person ? personHistory(person.id, eventPeople, events, exceptions, now) : { past: [], upcoming: [] }),
+    [person, eventPeople, events, exceptions, now],
+  );
+  const names = useMemo(() => peopleByEvent(eventPeople, people), [eventPeople, people]);
+
+  if (!person) {
+    return (
+      <View style={[styles.center, { backgroundColor: theme.background }]}>
+        <Stack.Screen options={{ title: 'Person' }} />
+        <Text style={{ color: theme.textMuted }}>This person is no longer in Flow.</Text>
+      </View>
+    );
+  }
+
+  const saveName = () => {
+    const next = name.trim();
+    if (!next) setName(person.name);
+    else if (next !== person.name) renamePerson(person.id, next);
+  };
+
+  // Time, where, and who else was there.
+  const meta = (o: Occurrence) => {
+    const others = (names.get(o.event.id) ?? []).filter((p) => p.id !== person.id).map((p) => p.name);
+    return [formatTimeRange(o.start_time, o.end_time), o.location ?? '', others.length ? `also ${withNames(others)}` : '']
+      .filter(Boolean)
+      .join(' · ');
+  };
+
+  const first = past.at(-1);
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: theme.background }}
+      contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
+    >
+      <Stack.Screen options={{ title: 'Person' }} />
+
+      <View style={styles.headerBlock}>
+        <TextInput
+          value={name}
+          onChangeText={setName}
+          onBlur={saveName}
+          onSubmitEditing={saveName}
+          returnKeyType="done"
+          style={[styles.name, { color: theme.text, borderBottomColor: theme.border }]}
+          accessibilityLabel="Person's name"
+        />
+        <Text style={[styles.summary, { color: theme.textMuted }]}>
+          {past.length
+            ? `${eventsLabel(past.length)} together${first ? ` since ${longDate(first.date)}` : ''}`
+            : 'No events together yet'}
+        </Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>
+          Tap the name to rename them in Flow. Your iPhone contact stays as it is.
+        </Text>
+      </View>
+
+      <EventHistory past={past} upcoming={upcoming} meta={meta} />
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  container: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl * 2 },
+  headerBlock: { gap: spacing.xs },
+  name: { fontSize: 26, fontWeight: '700', paddingVertical: spacing.xs, borderBottomWidth: StyleSheet.hairlineWidth },
+  summary: { fontSize: 15, marginTop: spacing.xs },
+  hint: { fontSize: 12 },
+});

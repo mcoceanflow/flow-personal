@@ -1,7 +1,8 @@
 /// <reference types="node" />
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { findNewContact, matchPeople, needsContact, peopleByEvent, resolveChoices, splitName, withNames, type Person } from '../../src/lib/people';
+import type { CalEvent } from '../../src/lib/events';
+import { findNewContact, personHistory, matchPeople, needsContact, peopleByEvent, resolveChoices, splitName, withNames, type Person } from '../../src/lib/people';
 
 function person(id: string, name: string, contact_id: string | null = null): Person {
   return { id, user_id: 'u', name, contact_id, created_at: '', updated_at: '' };
@@ -88,5 +89,20 @@ describe('people', () => {
     // Nothing new, or two new ones with other names: don't guess.
     assert.equal(findNewContact(before, before, 'Pat Kim'), null);
     assert.equal(findNewContact([], [{ id: 'b', name: 'X' }, { id: 'c', name: 'Y' }], 'Pat Kim'), null);
+  });
+
+  it('lists every event with someone, counting a repeating one each time', () => {
+    const ev = (id: string, start_date: string, recurrence: CalEvent['recurrence'] = null): CalEvent => ({
+      id, user_id: 'u', title: id, notes: null, location: null, place_id: null, start_date,
+      start_time: null, end_time: null, recurrence, ended_on: null, created_at: '', updated_at: '',
+    });
+    const link = (event_id: string, person_id: string) => ({ event_id, person_id, user_id: 'u', created_at: '' });
+    const events = [ev('Dinner', '2025-03-04'), ev('Climbing', '2026-11-22', { kind: 'weekly', every: 1 }), ev('Party', '2027-01-01'), ev('Solo', '2026-12-01')];
+    const links = [link('Dinner', 'p1'), link('Climbing', 'p1'), link('Party', 'p1'), link('Solo', 'p2')];
+    const h = personHistory('p1', links, events, [], '2026-12-06', 3);
+    // Today counts as past; newest first.
+    assert.deepEqual(h.past.map((o) => `${o.title} ${o.date}`), ['Climbing 2026-12-06', 'Climbing 2026-11-29', 'Climbing 2026-11-22', 'Dinner 2025-03-04']);
+    assert.deepEqual(h.upcoming.map((o) => `${o.title} ${o.date}`), ['Climbing 2026-12-13', 'Climbing 2026-12-20', 'Climbing 2026-12-27']);
+    assert.deepEqual(personHistory('nobody', links, events, [], '2026-12-06'), { past: [], upcoming: [] });
   });
 });

@@ -1,22 +1,13 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEvents } from '@/providers/EventsProvider';
 import { formatTimeRange, type Occurrence } from '@/lib/events';
-import { eventsLabel, groupByYear, placeHistory } from '@/lib/places';
+import { eventsLabel, placeHistory } from '@/lib/places';
 import { peopleByEvent, withNames } from '@/lib/people';
-import { fromDayString, today } from '@/lib/dates';
-import { radius, spacing, useTheme } from '@/theme';
-
-/** "Sat, Mar 4" (the year is in the section header). */
-function shortDate(day: string): string {
-  return fromDayString(day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-}
-
-/** "March 4, 2019". */
-function longDate(day: string): string {
-  return fromDayString(day).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
-}
+import { today } from '@/lib/dates';
+import { EventHistory, longDate } from '@/components/EventHistory';
+import { spacing, useTheme } from '@/theme';
 
 /** A place: every event you've had there, newest first, and what's coming up. */
 export default function PlaceScreen() {
@@ -47,31 +38,9 @@ export default function PlaceScreen() {
     else if (next !== place.name) renamePlace(place.id, next);
   };
 
-  const row = (o: Occurrence) => {
+  const meta = (o: Occurrence) => {
     const who = (names.get(o.event.id) ?? []).map((p) => p.name);
-    const time = formatTimeRange(o.start_time, o.end_time);
-    return (
-      <Pressable
-        key={o.key}
-        onPress={() => router.push({ pathname: '/event/[id]', params: { id: o.event.id, date: o.originalDate } })}
-        style={({ pressed }) => [
-          styles.row,
-          { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.7 : 1 },
-        ]}
-        accessibilityRole="button"
-        accessibilityLabel={`${o.title}, ${longDate(o.date)}${who.length ? `, ${withNames(who)}` : ''}`}
-      >
-        <Text style={[styles.date, { color: theme.textMuted }]}>{shortDate(o.date)}</Text>
-        <View style={styles.flex}>
-          <Text style={[styles.title, { color: theme.text }]} numberOfLines={2}>
-            {o.title}
-          </Text>
-          <Text style={[styles.meta, { color: theme.textMuted }]} numberOfLines={1}>
-            {[time, who.length ? withNames(who) : ''].filter(Boolean).join(' · ')}
-          </Text>
-        </View>
-      </Pressable>
-    );
+    return [formatTimeRange(o.start_time, o.end_time), who.length ? withNames(who) : ''].filter(Boolean).join(' · ');
   };
 
   const first = past.at(-1);
@@ -104,44 +73,16 @@ export default function PlaceScreen() {
         </Text>
       </View>
 
-      {upcoming.length > 0 && (
-        <View style={styles.section}>
-          <Text style={[styles.label, { color: theme.textMuted }]}>Coming up</Text>
-          {upcoming.map(row)}
-        </View>
-      )}
-
-      {groupByYear(past).map(([year, list]) => (
-        <View key={year} style={styles.section}>
-          <Text style={[styles.label, { color: theme.textMuted }]}>
-            {year} · {eventsLabel(list.length)}
-          </Text>
-          {list.map(row)}
-        </View>
-      ))}
+      <EventHistory past={past} upcoming={upcoming} meta={meta} />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   container: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl * 2 },
   headerBlock: { gap: spacing.xs },
   name: { fontSize: 26, fontWeight: '700', paddingVertical: spacing.xs, borderBottomWidth: StyleSheet.hairlineWidth },
   summary: { fontSize: 15, marginTop: spacing.xs },
   hint: { fontSize: 12 },
-  section: { gap: spacing.sm },
-  label: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: spacing.md,
-  },
-  date: { width: 84, fontSize: 13, fontVariant: ['tabular-nums'] },
-  title: { fontSize: 16, fontWeight: '500' },
-  meta: { fontSize: 13, marginTop: 2 },
 });
