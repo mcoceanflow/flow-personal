@@ -10,6 +10,7 @@ import {
 import { AppState } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import type { CalEvent, EventException, EventPatch, Occurrence, OccurrenceFields } from '@/lib/events';
+import { resolveChoices, type EventPerson, type Person, type PersonChoice } from '@/lib/people';
 import { useAuth } from './AuthProvider';
 
 export type NewEvent = Omit<EventPatch, 'title' | 'start_date'> & { title: string; start_date: string };
@@ -17,10 +18,14 @@ export type NewEvent = Omit<EventPatch, 'title' | 'start_date'> & { title: strin
 type EventsState = {
   events: CalEvent[];
   exceptions: EventException[];
+  /** Flow's people, and who was at which event. */
+  people: Person[];
+  eventPeople: EventPerson[];
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
-  addEvent: (event: NewEvent) => Promise<void>;
+  /** Resolves to the new event's id (null if it couldn't be saved). */
+  addEvent: (event: NewEvent) => Promise<string | null>;
   updateEvent: (id: string, patch: EventPatch) => Promise<void>;
   /** Removes the event and, for a repeating one, every occurrence. */
   deleteEvent: (id: string) => Promise<void>;
@@ -29,7 +34,10 @@ type EventsState = {
   /** Cancel just this occurrence of a repeating event. */
   cancelOccurrence: (occ: Occurrence) => Promise<void>;
   /** Change this occurrence and all after it (ends the old series here, starts a new one). */
-  changeFuture: (occ: Occurrence, next: NewEvent) => Promise<void>;
+  /** Resolves to the id of the series that now carries the change (null on error). */
+  changeFuture: (occ: Occurrence, next: NewEvent) => Promise<string | null>;
+  /** Set who was at an event: adds new people (from contacts or typed names) as needed. */
+  setEventPeople: (eventId: string, choices: PersonChoice[]) => Promise<void>;
   /** Delete this occurrence and all after it. */
   deleteFuture: (occ: Occurrence) => Promise<void>;
 };
@@ -49,6 +57,18 @@ export function EventsProvider({ children }: PropsWithChildren) {
   const userId = session?.user.id;
   const [events, setEvents] = useState<CalEvent[]>([]);
   const [exceptions, setExceptions] = useState<EventException[]>([]);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [eventPeople, setEventPeopleState] = useState<EventPerson[]>([]);
+  const peopleRef = useRef(people);
+  const linksRef = useRef(eventPeople);
+  const commitPeople = useCallback((next: Person[]) => {
+    peopleRef.current = next;
+    setPeople(next);
+  }, []);
+  const commitLinks = useCallback((next: EventPerson[]) => {
+    linksRef.current = next;
+    setEventPeopleState(next);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const eventsRef = useRef(events);
@@ -64,25 +84,30 @@ export function EventsProvider({ children }: PropsWithChildren) {
   }, []);
 
   const load = useCallback(async () => {
-    const [e, x] = await Promise.all([
+    const [e, x, p, l] = await Promise.all([
       supabase.from('events').select('*').order('start_date', { ascending: true }),
       supabase.from('event_exceptions').select('*'),
+      supabase.from('people').select('*'),
+      supabase.from('event_people').select('*'),
     ]);
-    return { e, x };
+    return { e, x, p, l };
   }, []);
 
   const apply = useCallback(
-    ({ e, x }: Awaited<ReturnType<typeof load>>) => {
-      if (e.error || x.error) {
-        setError((e.error ?? x.error)!.message);
+    ({ e, x, p, l }: Awaited<ReturnType<typeof load>>) => {
+      const err = e.error ?? x.error ?? p.error ?? l.error;
+      if (err) {
+        setError(err.message);
       } else {
         setError(null);
         commitEvents((e.data ?? []) as CalEvent[]);
         commitExceptions((x.data ?? []) as EventException[]);
+        commitPeople((p.data ?? []) as Person[]);
+        commitLinks((l.data ?? []) as EventPerson[]);
       }
       setLoading(false);
     },
-    [commitEvents, commitExceptions],
+    [commitEvents, commitExceptions, commitPeople, commitLinks],
   );
 
   const refresh = useCallback(async () => {
@@ -152,9 +177,10 @@ export function EventsProvider({ children }: PropsWithChildren) {
       if (err || !data) {
         setError(message(err ?? 'Could not save the event'));
         refresh();
-        return;
+        return null;
       }
       commitEvents(eventsRef.current.map((e) => (e.id === tempId ? (data as CalEvent) : e)));
+      return (data as CalEvent).id;
     },
     [commitEvents, draftEvent, refresh],
   );
@@ -173,9 +199,10 @@ export function EventsProvider({ children }: PropsWithChildren) {
     async (id: string) => {
       commitEvents(eventsRef.current.filter((e) => e.id !== id));
       commitExceptions(exceptionsRef.current.filter((x) => x.event_id !== id));
+      commitLinks(linksRef.current.filter((l) => l.event_id !== id));
       await run(() => supabase.from('events').delete().eq('id', id));
     },
-    [commitEvents, commitExceptions, run],
+    [commitEvents, commitExceptions, commitLinks, run],
   );
 
   /** Save an exception for one occurrence (replacing any earlier one for that day). */
@@ -227,7 +254,7 @@ export function EventsProvider({ children }: PropsWithChildren) {
           () => supabase.from('event_exceptions').delete().eq('event_id', e.id),
           () => supabase.from('events').update(next).eq('id', e.id),
         );
-        return;
+        return e.id;
       }
       // Later: the old series stops here and a new one carries on.
       commitEvents(eventsRef.current.map((x) => (x.id === e.id ? { ...x, ended_on: occ.originalDate } : x)));
@@ -235,11 +262,61 @@ export function EventsProvider({ children }: PropsWithChildren) {
       if (err) {
         setError(message(err));
         refresh();
-        return;
+        return null;
       }
-      await insertEvent(next);
+      return insertEvent(next);
     },
     [commitEvents, commitExceptions, insertEvent, refresh, run],
+  );
+
+  const setEventPeople = useCallback(
+    async (eventId: string, choices: PersonChoice[]) => {
+      const resolved = resolveChoices(choices, peopleRef.current);
+      // Add anyone new to Flow's people first.
+      const fresh = resolved.filter((c) => !c.personId);
+      let created: Person[] = [];
+      if (fresh.length) {
+        const { data, error: err } = await supabase
+          .from('people')
+          .insert(fresh.map((c) => ({ name: c.name, contact_id: c.contactId ?? null })))
+          .select();
+        if (err || !data) {
+          setError(message(err ?? 'Could not add people'));
+          refresh();
+          return;
+        }
+        created = data as Person[];
+        commitPeople([...peopleRef.current, ...created]);
+      }
+      const ids = [
+        ...resolved.filter((c) => c.personId).map((c) => c.personId!),
+        ...created.map((p) => p.id),
+      ];
+      const current = linksRef.current.filter((l) => l.event_id === eventId).map((l) => l.person_id);
+      const added = ids.filter((id) => !current.includes(id));
+      const removed = current.filter((id) => !ids.includes(id));
+      if (!added.length && !removed.length) return;
+      const now = new Date().toISOString();
+      commitLinks([
+        ...linksRef.current.filter((l) => !(l.event_id === eventId && removed.includes(l.person_id))),
+        // Stagger the times so the order you picked them in is kept.
+        ...added.map((person_id, i) => ({
+          event_id: eventId,
+          person_id,
+          user_id: userId ?? '',
+          created_at: new Date(Date.parse(now) + i).toISOString(),
+        })),
+      ]);
+      await run(
+        ...(removed.length
+          ? [() => supabase.from('event_people').delete().eq('event_id', eventId).in('person_id', removed)]
+          : []),
+        ...(added.length
+          ? [() => supabase.from('event_people').insert(added.map((person_id) => ({ event_id: eventId, person_id })))]
+          : []),
+      );
+    },
+    [commitLinks, commitPeople, refresh, run, userId],
   );
 
   const deleteFuture = useCallback(
@@ -255,6 +332,8 @@ export function EventsProvider({ children }: PropsWithChildren) {
       value={{
         events,
         exceptions,
+        people,
+        eventPeople,
         loading,
         error,
         refresh,
@@ -265,6 +344,7 @@ export function EventsProvider({ children }: PropsWithChildren) {
         cancelOccurrence,
         changeFuture,
         deleteFuture,
+        setEventPeople,
       }}
     >
       {children}

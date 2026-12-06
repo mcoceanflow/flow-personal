@@ -68,6 +68,14 @@ def exception(i, ev, original, **kw):
                created_at=iso(-1, 9), updated_at=iso(-1, 9))
     row.update(kw)
     return row
+people = [
+    dict(id='pp1', user_id=uid, name='Sam Lee', contact_id=None, created_at=iso(-2, 9), updated_at=iso(-2, 9)),
+    dict(id='pp2', user_id=uid, name='Alex Kim', contact_id=None, created_at=iso(-2, 9), updated_at=iso(-2, 9)),
+]
+event_people = [
+    dict(event_id='e2', person_id='pp1', user_id=uid, created_at=iso(-2, 9)),
+    dict(event_id='e2', person_id='pp2', user_id=uid, created_at=iso(-2, 10)),
+]
 event_exceptions = [
     exception(1, events[0], d(7), date=d(8), start_time='18:00:00', end_time='19:00:00', title='Personal training', location='Gym'),
     exception(2, events[2], d(1), cancelled=True),
@@ -91,9 +99,14 @@ with sync_playwright() as p:
         url = r.request.url
         if r.request.method == 'GET':
             rows = (completions if 'task_completions' in url else event_exceptions if 'event_exceptions' in url
+                    else event_people if 'event_people' in url else people if '/people' in url
                     else events if '/events' in url else tasks)
             return r.fulfill(status=200, json=rows, headers={'access-control-allow-origin': '*'})
         writes.append((r.request.method, url, r.request.post_data))
+        if r.request.method == 'POST' and '/people' in url and 'event_people' not in url:  # insert(...).select()
+            rows = json.loads(r.request.post_data or '[]')
+            rows = [dict(id=f'new{i}', user_id=uid, created_at=iso(0, 9), updated_at=iso(0, 9), **row) for i, row in enumerate(rows)]
+            return r.fulfill(status=201, json=rows, headers={'access-control-allow-origin': '*'})
         if r.request.method == 'POST' and '/events' in url:  # insert(...).select().single()
             row = event(99, 'new', d(0)); row.update(json.loads(r.request.post_data or '{}'))
             return r.fulfill(status=201, json=row, headers={'access-control-allow-origin': '*'})
@@ -206,6 +219,27 @@ with sync_playwright() as p:
     page.get_by_label('Add', exact=True).click(); page.wait_for_timeout(900)
     check('adding an event saves it', any(m == 'POST' and '/events' in u and 'Nopa' in (b or '') for m, u, b in writes), str(writes))
     check('the new event shows in the list', has('Dinner with Sam'))
+    # People at events
+    check('the list shows who was at an event', has('with Sam Lee & Alex Kim'))
+    page.get_by_text('Hamilton').first.click(); page.wait_for_timeout(900)
+    check('the event screen lists its people', has('Sam Lee, Alex Kim'))
+    page.get_by_label(re.compile('^People:')).click(); page.wait_for_timeout(900)
+    check('People opens "Who was there?" with Flow people ticked',
+          has('Who was there?') and page.get_by_role('checkbox', name='Sam Lee').get_attribute('aria-checked') == 'true')
+    page.get_by_label('Search people').fill('Jordan'); page.wait_for_timeout(300)
+    page.get_by_text('Add “Jordan”').click(); page.wait_for_timeout(300)
+    page.get_by_label('Remove Alex Kim').click(); page.wait_for_timeout(300)
+    snap('9c-who-was-there')
+    page.get_by_label('Done', exact=True).click(); page.wait_for_timeout(600)
+    check('picked people show on the event', has('Sam Lee, Jordan'))
+    writes.clear()
+    page.get_by_label('Save', exact=True).click(); page.wait_for_timeout(1200)
+    check('saving adds the new person and links them',
+          any(m == 'POST' and '/people' in u and 'Jordan' in (b or '') for m, u, b in writes)
+          and any(m == 'POST' and 'event_people' in u and 'new0' in (b or '') for m, u, b in writes), str(writes))
+    check('saving unlinks the removed person',
+          any(m == 'DELETE' and 'event_people' in u and 'pp2' in u for m, u, b in writes), str(writes))
+    check('the list shows the new people', has('with Sam Lee & Jordan'))
     # The day picked on the Calendar carries over to Tasks
     if day(9).count():
         day(9).click(); page.wait_for_timeout(900)

@@ -59,6 +59,14 @@ events = [
     event(4, "Mom's birthday", d(4)),
     event(5, 'Dentist', d(1), '09:30:00', '10:30:00', 'Main St Dental'),
 ]
+people = [
+    dict(id='pp1', user_id=uid, name='Sam Lee', contact_id=None, created_at=iso(-2, 9), updated_at=iso(-2, 9)),
+    dict(id='pp2', user_id=uid, name='Alex Kim', contact_id=None, created_at=iso(-2, 9), updated_at=iso(-2, 9)),
+]
+event_people = [
+    dict(event_id='e2', person_id='pp1', user_id=uid, created_at=iso(-2, 9)),
+    dict(event_id='e2', person_id='pp2', user_id=uid, created_at=iso(-2, 10)),
+]
 event_exceptions = [
     dict(id='x1', user_id=uid, event_id='e1', original_date=d(7), cancelled=False, date=d(8), start_time='18:00:00',
          end_time='19:00:00', title='Personal training', location='Gym', notes=None, created_at=iso(-1, 9), updated_at=iso(-1, 9)),
@@ -77,6 +85,7 @@ with sync_playwright() as p:
     def rest(r):
         u = r.request.url
         rows = ((completions if 'task_completions' in u else event_exceptions if 'event_exceptions' in u
+                    else event_people if 'event_people' in u else people if '/people' in u
                  else events if '/events' in u else tasks) if r.request.method == 'GET' else [])
         r.fulfill(status=200, json=rows, headers={'access-control-allow-origin': '*'})
     ctx.route('**/demo.supabase.co/rest/v1/**', rest)
@@ -139,6 +148,9 @@ with sync_playwright() as p:
     page.go_back(); page.wait_for_timeout(600)
     page.get_by_text('Personal training').first.click(); page.wait_for_timeout(900)
     page.screenshot(path=f'{out}/7b-edit-event.png')
+    page.go_back(); page.wait_for_timeout(600)
+    page.get_by_text('Hamilton').first.click(); page.wait_for_timeout(900)
+    page.screenshot(path=f'{out}/7c-event-with-people.png')
     page.set_viewport_size({'width': 393, 'height': 852})
     print('errors:', errors[:5])
     b.close()

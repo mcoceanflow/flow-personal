@@ -160,5 +160,44 @@ await check('cleans up events (deleting an event removes its changed weeks)', as
   assert(left.length === 0, `${left.length} changed weeks left behind`);
 });
 
+// People at events (migration 0010)
+let dinner;
+let people;
+await check('adds several people to one event', async () => {
+  dinner = must(await supabase.from('events').insert({ title: '__check dinner', start_date: today }).select().single());
+  people = must(
+    await supabase
+      .from('people')
+      .insert([{ name: '__check Sam', contact_id: '__check-contact' }, { name: '__check Alex' }])
+      .select(),
+  );
+  must(await supabase.from('event_people').insert(people.map((p) => ({ event_id: dinner.id, person_id: p.id }))));
+  const links = must(await supabase.from('event_people').select('person_id').eq('event_id', dinner.id));
+  assert(links.length === 2, `expected 2 people, found ${links.length}`);
+});
+
+await check('cannot link a person to an event that is not its own', async () => {
+  const r = await supabase
+    .from('event_people')
+    .insert({ event_id: '00000000-0000-0000-0000-000000000000', person_id: people[0].id })
+    .select();
+  if (!r.error) throw new Error('the database accepted it');
+});
+
+await check('one Flow person per phone contact', async () => {
+  const r = await supabase.from('people').insert({ name: '__check Sam again', contact_id: '__check-contact' }).select();
+  if (!r.error) {
+    for (const row of r.data ?? []) must(await supabase.from('people').delete().eq('id', row.id));
+    throw new Error('the database accepted a second person for the same contact');
+  }
+});
+
+await check('cleans up people (deleting the event keeps the people, removes the links)', async () => {
+  must(await supabase.from('events').delete().eq('id', dinner.id));
+  const links = must(await supabase.from('event_people').select('person_id').eq('event_id', dinner.id));
+  assert(links.length === 0, `${links.length} links left behind`);
+  must(await supabase.from('people').delete().in('id', people.map((p) => p.id)));
+});
+
 console.log(failures.length ? `\n${failures.length} failed` : '\nAll database checks passed');
 process.exit(failures.length ? 1 : 0);

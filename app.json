@@ -2,7 +2,7 @@
   "expo": {
     "name": "Flow",
     "slug": "flow-personal",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "scheme": "flow",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -32,6 +32,12 @@
       "expo-status-bar",
       "expo-sqlite",
       "@react-native-community/datetimepicker",
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Flow searches your contacts on your phone so you can add the people you were with to events. Only the names you pick are saved."
+        }
+      ],
       "expo-updates",
       [
         "expo-splash-screen",

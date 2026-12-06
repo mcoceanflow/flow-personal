@@ -20,6 +20,7 @@ import { useEvents } from '@/providers/EventsProvider';
 import { useSettings } from '@/providers/SettingsProvider';
 import { useSelectedDay } from '@/providers/SelectedDayProvider';
 import { MonthGrid } from '@/components/MonthGrid';
+import { peopleByEvent, withNames } from '@/lib/people';
 import { GoToDate } from '@/components/GoToDate';
 import { SwipeToDelete } from '@/components/SwipeToDelete';
 import { askScope } from '@/components/askScope';
@@ -57,7 +58,9 @@ function monthTitle(month: string): string {
 
 export default function CalendarScreen() {
   const theme = useTheme();
-  const { events, exceptions, loading, error, refresh, deleteEvent, cancelOccurrence, deleteFuture } = useEvents();
+  const { events, exceptions, people, eventPeople, loading, error, refresh, deleteEvent, cancelOccurrence, deleteFuture } =
+    useEvents();
+  const whoByEvent = useMemo(() => peopleByEvent(eventPeople, people), [eventPeople, people]);
   // The day rollover decides which day is "today"; re-render when it changes.
   useSettings();
   const today = getToday();
@@ -317,7 +320,11 @@ export default function CalendarScreen() {
                         onDelete={o.repeating ? () => {} : () => deleteEvent(o.event.id)}
                         confirm={confirmDelete(o)}
                       >
-                        <EventRow occ={o} onPress={() => open(o)} />
+                        <EventRow
+                          occ={o}
+                          names={(whoByEvent.get(o.event.id) ?? []).map((p) => p.name)}
+                          onPress={() => open(o)}
+                        />
                       </SwipeToDelete>
                     ))}
                   </View>
@@ -345,7 +352,7 @@ export default function CalendarScreen() {
   );
 }
 
-function EventRow({ occ, onPress }: { occ: Occurrence; onPress: () => void }) {
+function EventRow({ occ, names, onPress }: { occ: Occurrence; names: string[]; onPress: () => void }) {
   const theme = useTheme();
   const time = formatTimeRange(occ.start_time, occ.end_time);
   const moved = occ.date !== occ.originalDate;
@@ -361,7 +368,7 @@ function EventRow({ occ, onPress }: { occ: Occurrence; onPress: () => void }) {
         { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.7 : 1 },
       ]}
       accessibilityRole="button"
-      accessibilityLabel={`${occ.title}, ${time}${occ.location ? `, ${occ.location}` : ''}`}
+      accessibilityLabel={`${occ.title}, ${time}${occ.location ? `, ${occ.location}` : ''}${names.length ? `, ${withNames(names)}` : ''}`}
     >
       <View style={[styles.bar, { backgroundColor: theme.accent }]} />
       <Text style={[styles.time, { color: theme.textMuted }]}>{time.replace(' – ', '\n')}</Text>
@@ -373,6 +380,11 @@ function EventRow({ occ, onPress }: { occ: Occurrence; onPress: () => void }) {
         {notes.length > 0 && (
           <Text style={[styles.meta, { color: theme.textMuted }]} numberOfLines={1}>
             {notes.join(' · ')}
+          </Text>
+        )}
+        {names.length > 0 && (
+          <Text style={[styles.meta, { color: theme.textMuted }]} numberOfLines={1}>
+            {withNames(names)}
           </Text>
         )}
       </View>

@@ -5,6 +5,8 @@ import { useEvents, type NewEvent } from '@/providers/EventsProvider';
 import { DateTimeField } from '@/components/DateTimeField';
 import { RepeatPicker } from '@/components/RepeatPicker';
 import { askScope } from '@/components/askScope';
+import { PeoplePicker } from '@/components/PeoplePicker';
+import { choiceKey, peopleByEvent, type PersonChoice } from '@/lib/people';
 import { addMinutes, occurrenceOf, type EventRecurrence } from '@/lib/events';
 import { describeRecurrence, type Recurrence } from '@/lib/recurrence';
 import { today } from '@/lib/dates';
@@ -23,8 +25,20 @@ function nextHour(): string {
 export default function EventScreen() {
   const theme = useTheme();
   const { id, date: dateParam } = useLocalSearchParams<{ id: string; date?: string }>();
-  const { events, exceptions, addEvent, updateEvent, deleteEvent, changeOccurrence, cancelOccurrence, changeFuture, deleteFuture } =
-    useEvents();
+  const {
+    events,
+    exceptions,
+    people,
+    eventPeople,
+    addEvent,
+    updateEvent,
+    deleteEvent,
+    changeOccurrence,
+    cancelOccurrence,
+    changeFuture,
+    deleteFuture,
+    setEventPeople,
+  } = useEvents();
   const isNew = id === 'new';
   const event = isNew ? undefined : events.find((e) => e.id === id);
   const occ = useMemo(
@@ -42,6 +56,16 @@ export default function EventScreen() {
   const [start, setStart] = useState(occ?.start_time ?? nextHour());
   const [end, setEnd] = useState(occ?.end_time ?? addMinutes(occ?.start_time ?? nextHour(), 60));
   const [repeat, setRepeat] = useState<EventRecurrence | null>(event?.recurrence ?? null);
+  // Who was there (many people per event). For a repeating event they're shared by every one.
+  const startPeople = useMemo<PersonChoice[]>(
+    () =>
+      event ? (peopleByEvent(eventPeople, people).get(event.id) ?? []).map((p) => ({ personId: p.id, name: p.name })) : [],
+    // Only on open, like the other fields.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [event?.id],
+  );
+  const [who, setWho] = useState<PersonChoice[]>(startPeople);
+  const [picking, setPicking] = useState(false);
 
   if (!isNew && (!event || !occ)) {
     return (
@@ -80,30 +104,43 @@ export default function EventScreen() {
       fields.location !== occ.location ||
       fields.notes !== occ.notes);
   const changedRepeat = JSON.stringify(repeat) !== JSON.stringify(event?.recurrence ?? null);
+  const changedPeople = who.map(choiceKey).join() !== startPeople.map(choiceKey).join();
+  const savePeople = (eventId: string | null) => {
+    if (eventId && (changedPeople || who.length)) setEventPeople(eventId, who);
+  };
 
   const save = async () => {
     if (!canSave) return;
     if (isNew) {
-      addEvent(asEvent);
       router.back();
+      if (who.length) savePeople(await addEvent(asEvent));
+      else addEvent(asEvent);
       return;
     }
     if (!event || !occ) return;
     if (!event.recurrence) {
       updateEvent(event.id, asEvent);
+      if (changedPeople) savePeople(event.id);
       router.back();
       return;
     }
     if (!changedOccurrence && !changedRepeat) {
+      // Only the people changed: they belong to the whole series, so no question to ask.
+      if (changedPeople) savePeople(event.id);
       router.back();
       return;
     }
     // Changing how it repeats only makes sense from here on.
     const scope = changedRepeat ? 'future' : await askScope('save', occ.title);
     if (!scope) return;
-    if (scope === 'one') changeOccurrence(occ, fields);
-    else changeFuture(occ, asEvent);
     router.back();
+    if (scope === 'one') {
+      changeOccurrence(occ, fields);
+      if (changedPeople) savePeople(event.id);
+    } else {
+      // The series carrying on from here gets the people (a new series starts with them).
+      savePeople(await changeFuture(occ, asEvent));
+    }
   };
 
   const remove = async () => {
@@ -182,6 +219,34 @@ export default function EventScreen() {
         returnKeyType="done"
         style={field}
         accessibilityLabel="Location"
+      />
+
+      <Pressable
+        onPress={() => setPicking(true)}
+        style={[styles.peopleRow, { backgroundColor: theme.surface, borderColor: theme.border }]}
+        accessibilityRole="button"
+        accessibilityLabel={who.length ? `People: ${who.map((c) => c.name).join(', ')}. Tap to change` : 'Add people'}
+      >
+        <Text style={[styles.rowLabel, { color: theme.text }]}>People</Text>
+        <Text style={[styles.peopleText, { color: who.length ? theme.text : theme.textMuted }]} numberOfLines={2}>
+          {who.length ? who.map((c) => c.name).join(', ') : 'Who was there?'}
+        </Text>
+      </Pressable>
+      {occ?.repeating && who.length > 0 ? (
+        <Text style={[styles.hint, { color: theme.textMuted, marginTop: -spacing.sm }]}>
+          People show on every time this event repeats.
+        </Text>
+      ) : null}
+      <PeoplePicker
+        key={picking ? 'open' : 'closed'}
+        visible={picking}
+        initial={who}
+        people={people}
+        onCancel={() => setPicking(false)}
+        onDone={(choices) => {
+          setWho(choices);
+          setPicking(false);
+        }}
       />
 
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -271,6 +336,16 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   rowLabel: { fontSize: 16 },
+  peopleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  peopleText: { flex: 1, fontSize: 16, textAlign: 'right' },
   section: { gap: spacing.sm },
   label: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6 },
   hint: { fontSize: 13, lineHeight: 18 },
