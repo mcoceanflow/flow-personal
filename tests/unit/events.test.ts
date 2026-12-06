@@ -12,6 +12,7 @@ import {
   monthGrid,
   occurrencesBetween,
   splitForFuture,
+  swipeMonthStep,
   type CalEvent,
   type EventException,
 } from '../../src/lib/events';
@@ -198,6 +199,15 @@ describe('calendar layout', () => {
     assert.equal(dayAtOffset(offsets, 119), '2026-12-03');
     assert.equal(dayAtOffset(offsets, 125), '2026-12-10');
     assert.equal(dayAtOffset(offsets, 5000), '2026-12-12');
+  });
+
+  it('dragging the month: up = next month, down = previous, small drags spring back', () => {
+    assert.equal(swipeMonthStep(-80, -100), 1);
+    assert.equal(swipeMonthStep(80, 100), -1);
+    assert.equal(swipeMonthStep(-20, -900), 1); // a quick flick
+    assert.equal(swipeMonthStep(20, 900), -1);
+    assert.equal(swipeMonthStep(-30, -200), 0);
+    assert.equal(swipeMonthStep(5, 2000), 0); // barely moved
   });
 
   it('formats times', () => {

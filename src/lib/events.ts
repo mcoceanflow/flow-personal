@@ -273,3 +273,15 @@ export function formatTimeRange(start: string | null, end: string | null): strin
 export function splitForFuture(e: CalEvent, originalDate: string): 'update' | 'split' {
   return originalDate <= e.start_date ? 'update' : 'split';
 }
+
+/**
+ * Dragging the month grid up or down: which way to page (+1 = next month, for a drag up, like
+ * the iPhone Calendar; -1 = previous; 0 = not far or fast enough, so it springs back).
+ */
+export function swipeMonthStep(translationY: number, velocityY: number): -1 | 0 | 1 {
+  const far = Math.abs(translationY) > 50;
+  const fast = Math.abs(velocityY) > 600 && Math.abs(translationY) > 12;
+  if (!far && !fast) return 0;
+  const dir = far ? translationY : velocityY;
+  return dir < 0 ? 1 : -1;
+}

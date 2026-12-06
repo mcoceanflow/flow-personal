@@ -208,6 +208,27 @@ with sync_playwright() as p:
     check('Go jumps the calendar to that date', has('March 2023') and day_attr('2023-03-15') == 'true')
     snap('8c-calendar-jumped')
     page.get_by_label('Back to today').locator('visible=true').first.click(); page.wait_for_timeout(1000)
+    # Drag the month grid up for next month, down for the previous one
+    def drag_grid(dy):
+        box = day(0).bounding_box()
+        x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+        page.mouse.move(x, y); page.mouse.down()
+        for i in range(1, 11): page.mouse.move(x, y + dy * i / 10); page.wait_for_timeout(16)
+        page.mouse.up(); page.wait_for_timeout(900)
+    this_month = datetime.date.fromisoformat(d(0)).strftime('%B')
+    next_month = (datetime.date.fromisoformat(d(0)).replace(day=28) + datetime.timedelta(days=7)).strftime('%B')
+    drag_grid(-120)
+    check('dragging the month up shows the next month', page.get_by_test_id('month-title').inner_text().startswith(next_month),
+          page.get_by_test_id('month-title').inner_text())
+    snap('8d-calendar-dragged')
+    g = page.locator('[data-testid^="day-"]').nth(10).bounding_box()
+    page.mouse.move(g['x'] + 10, g['y'] + 10); page.mouse.down()
+    for i in range(1, 11): page.mouse.move(g['x'] + 10, g['y'] + 10 + 12 * i); page.wait_for_timeout(16)
+    page.mouse.up(); page.wait_for_timeout(900)
+    check('dragging it down goes back', page.get_by_test_id('month-title').inner_text().startswith(this_month),
+          page.get_by_test_id('month-title').inner_text())
+    day(0).click(); page.wait_for_timeout(600)
+    check('a tap on a day still selects it', day(0).get_attribute('aria-selected') == 'true')
     page.get_by_label('Add event').click(); page.wait_for_timeout(900)
     check('+ opens a new event with title, location, all day and repeat',
           page.get_by_placeholder('Title').count() == 1 and page.get_by_placeholder('Location (optional)').count() == 1

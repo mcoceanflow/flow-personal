@@ -20,6 +20,7 @@ import { useEvents } from '@/providers/EventsProvider';
 import { useSettings } from '@/providers/SettingsProvider';
 import { useSelectedDay } from '@/providers/SelectedDayProvider';
 import { MonthGrid } from '@/components/MonthGrid';
+import { MonthSwipe } from '@/components/MonthSwipe';
 import { peopleByEvent, withNames } from '@/lib/people';
 import { GoToDate } from '@/components/GoToDate';
 import { SwipeToDelete } from '@/components/SwipeToDelete';
@@ -265,7 +266,11 @@ export default function CalendarScreen() {
             <Text style={{ color: theme.accentText, fontSize: 22, lineHeight: 24, fontWeight: '600' }}>+</Text>
           </Pressable>
         </View>
-        <MonthGrid month={viewMonth} selected={selected} today={today} busy={busy} onSelect={select} />
+        <View style={styles.gridClip}>
+          <MonthSwipe onStep={stepMonth}>
+            <MonthGrid month={viewMonth} selected={selected} today={today} busy={busy} onSelect={select} />
+          </MonthSwipe>
+        </View>
       </View>
 
       <View style={[styles.divider, { backgroundColor: theme.border }]} />
@@ -415,6 +420,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginLeft: spacing.xs,
   },
+  // The month slides within its own area, not over the list or the title.
+  gridClip: { overflow: 'hidden' },
   divider: { height: StyleSheet.hairlineWidth },
   list: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   section: { paddingBottom: spacing.md },
