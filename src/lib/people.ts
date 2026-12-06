@@ -44,7 +44,10 @@ export function resolveChoices(choices: PersonChoice[], people: Person[]): Perso
       (c.personId && people.find((p) => p.id === c.personId)) ||
       (c.contactId && people.find((p) => p.contact_id === c.contactId)) ||
       (!c.contactId && people.find((p) => p.name.trim().toLowerCase() === name.toLowerCase()));
-    const resolved: PersonChoice = match ? { personId: match.id, name: match.name } : { ...c, name };
+    // A Flow person who wasn't a contact yet keeps the contact you just added them as.
+    const resolved: PersonChoice = match
+      ? { personId: match.id, name: match.name, ...(!match.contact_id && c.contactId ? { contactId: c.contactId } : {}) }
+      : { ...c, name };
     const key = choiceKey(resolved);
     if (seen.has(key)) continue;
     seen.add(key);
@@ -81,4 +84,36 @@ export function withNames(names: string[]): string {
   if (names.length === 1) return `with ${names[0]}`;
   if (names.length <= 3) return `with ${names.slice(0, -1).join(', ')} & ${names.at(-1)}`;
   return `with ${names.slice(0, 2).join(', ')} & ${names.length - 2} others`;
+}
+
+/** "Mary Jane Smith" -> given "Mary Jane", family "Smith", for a new phone contact. */
+export function splitName(raw: string): { givenName: string; familyName?: string } {
+  const parts = raw.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return { givenName: parts[0] ?? '' };
+  return { givenName: parts.slice(0, -1).join(' '), familyName: parts.at(-1) };
+}
+
+/** Is this choice someone who isn't linked to a phone contact (so could be added to Contacts)? */
+export function needsContact(c: PersonChoice, people: Person[]): boolean {
+  if (c.contactId) return false;
+  if (!c.personId) return true;
+  return !people.find((p) => p.id === c.personId)?.contact_id;
+}
+
+/**
+ * After the iPhone's "New Contact" form saved someone, find the contact it made: one that wasn't
+ * there before, preferring the same name (it may have been edited in the form). Null if unsure.
+ */
+export function findNewContact(
+  before: { id: string }[],
+  after: { id: string; name: string }[],
+  name: string,
+): string | null {
+  const old = new Set(before.map((c) => c.id));
+  const fresh = after.filter((c) => !old.has(c.id));
+  const norm = (n: string) => n.trim().replace(/\s+/g, ' ').toLowerCase();
+  const same = fresh.filter((c) => norm(c.name) === norm(name));
+  if (same.length === 1) return same[0].id;
+  if (same.length === 0 && fresh.length === 1) return fresh[0].id;
+  return null;
 }

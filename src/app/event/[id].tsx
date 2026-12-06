@@ -121,7 +121,9 @@ export default function EventScreen() {
       (fields.place_id ?? null) !== (occ.place_id ?? null) ||
       fields.notes !== occ.notes);
   const changedRepeat = JSON.stringify(repeat) !== JSON.stringify(event?.recurrence ?? null);
-  const changedPeople = who.map(choiceKey).join() !== startPeople.map(choiceKey).join();
+  // A person newly linked to a phone contact counts as a change too, so the link gets saved.
+  const whoKey = (list: PersonChoice[]) => list.map((c) => `${choiceKey(c)}${c.contactId ? `+${c.contactId}` : ''}`).join();
+  const changedPeople = whoKey(who) !== whoKey(startPeople);
   const savePeople = (eventId: string | null) => {
     if (eventId && (changedPeople || who.length)) setEventPeople(eventId, who);
   };

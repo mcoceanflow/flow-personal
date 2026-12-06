@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { matchPeople, peopleByEvent, resolveChoices, withNames, type Person } from '../../src/lib/people';
+import { findNewContact, matchPeople, needsContact, peopleByEvent, resolveChoices, splitName, withNames, type Person } from '../../src/lib/people';
 
 function person(id: string, name: string, contact_id: string | null = null): Person {
   return { id, user_id: 'u', name, contact_id, created_at: '', updated_at: '' };
@@ -55,5 +55,38 @@ describe('people', () => {
     assert.equal(withNames(['Sam', 'Alex']), 'with Sam & Alex');
     assert.equal(withNames(['Sam', 'Alex', 'Jo']), 'with Sam, Alex & Jo');
     assert.equal(withNames(['Sam', 'Alex', 'Jo', 'Pat', 'Kim']), 'with Sam, Alex & 3 others');
+  });
+
+  it('splits a name for a new phone contact', () => {
+    assert.deepEqual(splitName('Jo'), { givenName: 'Jo' });
+    assert.deepEqual(splitName('  Mary  Jane Smith '), { givenName: 'Mary Jane', familyName: 'Smith' });
+  });
+
+  it('knows who could be added to contacts', () => {
+    assert.equal(needsContact({ name: 'Pat' }, [sam, alex]), true); // typed
+    assert.equal(needsContact({ name: 'Jo', contactId: 'c' }, [sam, alex]), false); // from contacts
+    assert.equal(needsContact({ personId: 'p1', name: 'Sam Lee' }, [sam, alex]), false); // linked
+    assert.equal(needsContact({ personId: 'p2', name: 'Alex' }, [sam, alex]), true); // in Flow, not a contact
+  });
+
+  it('links an existing Flow person to the contact just made for them', () => {
+    assert.deepEqual(resolveChoices([{ personId: 'p2', name: 'Alex', contactId: 'c-alex' }], [sam, alex]), [
+      { personId: 'p2', name: 'Alex', contactId: 'c-alex' },
+    ]);
+    // Already linked: keeps its own contact.
+    assert.deepEqual(resolveChoices([{ personId: 'p1', name: 'Sam Lee', contactId: 'other' }], [sam, alex]), [
+      { personId: 'p1', name: 'Sam Lee' },
+    ]);
+  });
+
+  it('finds the contact the New Contact form made', () => {
+    const before = [{ id: 'a', name: 'Pat Old' }];
+    // The new one with the same name.
+    assert.equal(findNewContact(before, [...before, { id: 'b', name: 'pat  kim' }], 'Pat Kim'), 'b');
+    // Name edited in the form, but only one new contact.
+    assert.equal(findNewContact(before, [...before, { id: 'b', name: 'Patrick Kim' }], 'Pat Kim'), 'b');
+    // Nothing new, or two new ones with other names: don't guess.
+    assert.equal(findNewContact(before, before, 'Pat Kim'), null);
+    assert.equal(findNewContact([], [{ id: 'b', name: 'X' }, { id: 'c', name: 'Y' }], 'Pat Kim'), null);
   });
 });

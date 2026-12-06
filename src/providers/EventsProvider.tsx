@@ -308,6 +308,13 @@ export function EventsProvider({ children }: PropsWithChildren) {
         created = data as Person[];
         commitPeople([...peopleRef.current, ...created]);
       }
+      // Flow people you just added to your phone's contacts get linked to that contact.
+      const linked = resolved.filter((c) => c.personId && c.contactId);
+      if (linked.length) {
+        const byId = new Map(linked.map((c) => [c.personId!, c.contactId!]));
+        commitPeople(peopleRef.current.map((p) => (byId.has(p.id) ? { ...p, contact_id: byId.get(p.id)! } : p)));
+        await run(...linked.map((c) => () => supabase.from('people').update({ contact_id: c.contactId }).eq('id', c.personId!)));
+      }
       const ids = [
         ...resolved.filter((c) => c.personId).map((c) => c.personId!),
         ...created.map((p) => p.id),

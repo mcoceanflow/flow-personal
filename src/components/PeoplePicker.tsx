@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { choiceKey, matchPeople, type Person, type PersonChoice } from '@/lib/people';
+import { choiceKey, matchPeople, needsContact, type Person, type PersonChoice } from '@/lib/people';
 import {
+  addToPhoneContacts,
   askForContacts,
   contactsAccess,
   contactsSupported,
@@ -32,6 +33,8 @@ export function PeoplePicker({ visible, initial, people, onDone, onCancel }: Pro
   const [query, setQuery] = useState('');
   const [access, setAccess] = useState<ContactsAccess | null>(null);
   const [contacts, setContacts] = useState<PhoneContact[]>([]);
+  /** Choices just saved to the phone's contacts that Flow couldn't link (no contacts access). */
+  const [savedToPhone, setSavedToPhone] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (!visible) return;
@@ -77,6 +80,25 @@ export function PeoplePicker({ visible, initial, people, onDone, onCancel }: Pro
     if (!typed) return;
     toggle({ name: typed });
     setQuery('');
+  };
+
+  // Chosen people who aren't in your phone's contacts: offer to add them there.
+  const notInContacts = contactsSupported ? chosen.filter((c) => needsContact(c, people)) : [];
+  const addContact = async (c: PersonChoice) => {
+    const key = choiceKey(c);
+    try {
+      const r = await addToPhoneContacts(c.name);
+      if (r.status === 'cancelled') return;
+      if (r.contactId) {
+        const contactId = r.contactId;
+        setChosen((list) => list.map((x) => (choiceKey(x) === key ? { ...x, contactId } : x)));
+      } else {
+        setSavedToPhone((s) => new Set(s).add(key));
+      }
+      contactsAccess().then(setAccess);
+    } catch {
+      Alert.alert('Couldn’t open Contacts', 'Try again, or add them in the Contacts app.');
+    }
   };
 
   const row = (key: string, name: string, selected: boolean, onPress: () => void, sub?: string) => (
@@ -146,6 +168,35 @@ export function PeoplePicker({ visible, initial, people, onDone, onCancel }: Pro
         </View>
 
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
+          {notInContacts.length > 0 && (
+            <>
+              <Text style={[styles.section, { color: theme.textMuted }]}>Not in your contacts</Text>
+              {notInContacts.map((c) => {
+                const done = savedToPhone.has(choiceKey(c));
+                return (
+                  <View key={`nc:${choiceKey(c)}`} style={[styles.row, { borderBottomColor: theme.border }]}>
+                    <Text style={[styles.name, styles.flex, { color: theme.text }]} numberOfLines={1}>
+                      {c.name}
+                    </Text>
+                    {done ? (
+                      <Text style={[styles.sub, { color: theme.textMuted }]}>Added to Contacts ✓</Text>
+                    ) : (
+                      <Pressable
+                        onPress={() => addContact(c)}
+                        hitSlop={8}
+                        style={({ pressed }) => [styles.addBtn, { borderColor: theme.accent, opacity: pressed ? 0.6 : 1 }]}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Add ${c.name} to iPhone contacts`}
+                      >
+                        <Text style={{ color: theme.accent, fontSize: 14, fontWeight: '600' }}>Add to Contacts</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                );
+              })}
+            </>
+          )}
+
           {typed && !exact
             ? row('typed', `Add “${typed}”`, false, addTyped, 'Someone who isn’t in your contacts')
             : null}
@@ -232,5 +283,6 @@ const styles = StyleSheet.create({
   name: { fontSize: 16 },
   sub: { fontSize: 13, marginTop: 2, lineHeight: 18 },
   check: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  addBtn: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.xs + 2 },
   note: { paddingVertical: spacing.md, gap: 2 },
 });
