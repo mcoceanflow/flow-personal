@@ -27,6 +27,16 @@ function CalendarIcon({ color }: { color: string }) {
   );
 }
 
+/** A small person: a round head over rounded shoulders. */
+function PeopleIcon({ color }: { color: string }) {
+  return (
+    <View style={icon.person}>
+      <View style={[icon.head, { borderColor: color }]} />
+      <View style={[icon.shoulders, { borderColor: color }]} />
+    </View>
+  );
+}
+
 export default function TabsLayout() {
   const theme = useTheme();
   return (
@@ -46,6 +56,10 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="calendar"
         options={{ title: 'Calendar', tabBarIcon: ({ color }) => <CalendarIcon color={color as string} /> }}
+      />
+      <Tabs.Screen
+        name="people"
+        options={{ title: 'People', tabBarIcon: ({ color }) => <PeopleIcon color={color as string} /> }}
       />
     </Tabs>
   );
@@ -72,4 +86,14 @@ const icon = StyleSheet.create({
   bar: { alignSelf: 'stretch', height: 4 },
   dots: { flexDirection: 'row', gap: 3, marginTop: 2.5 },
   dot: { width: 3, height: 3, borderRadius: 1.5 },
+  person: { width: 22, height: 22, alignItems: 'center', justifyContent: 'flex-end' },
+  head: { width: 9, height: 9, borderRadius: 4.5, borderWidth: 2, marginBottom: 1.5 },
+  shoulders: {
+    width: 18,
+    height: 9,
+    borderWidth: 2,
+    borderBottomWidth: 0,
+    borderTopLeftRadius: 9,
+    borderTopRightRadius: 9,
+  },
 });

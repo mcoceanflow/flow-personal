@@ -335,6 +335,34 @@ with sync_playwright() as p:
     else:
         page.get_by_role('tab', name=re.compile('Tasks')).click(); page.wait_for_timeout(600)
 
+    # People & Places tab
+    page.get_by_role('tab', name=re.compile('People')).click(); page.wait_for_timeout(900)
+    snap('10-people')
+    names = [l.split(',')[0] for l in page.locator('[aria-label$="last"], [role=button][aria-label]').evaluate_all(
+        "els => els.map(e => e.getAttribute('aria-label'))") if re.search(r', (\d+ events?|Next|No events)', l)]
+    check('People lists everyone, most recent first, then coming up, then the rest',
+          names[:3] == ['Sam Lee-Park', 'Jordan', 'Alex Kim'], str(names))
+    check('a person shows how many times and when last', has(re.compile(r'^1 event · last ')))
+    check('someone with only a future event shows when next', has(re.compile(r'^Next ')))
+    page.get_by_label('Search people').fill('jord'); page.wait_for_timeout(300)
+    check('searching people filters the list',
+          page.get_by_label(re.compile(r'^Jordan, ')).count() == 1 and page.get_by_label(re.compile(r'^Alex Kim, ')).count() == 0)
+    page.get_by_label(re.compile(r'^Jordan, ')).click(); page.wait_for_timeout(900)
+    check('tapping a person opens their page', page.get_by_label("Person's name").input_value() == 'Jordan')
+    page.go_back(); page.wait_for_timeout(700)
+    page.get_by_role('tab', name='Places').click(); page.wait_for_timeout(600)
+    snap('10b-places')
+    check('Places lists places with counts',
+          page.get_by_label(re.compile(r'^Orpheum Theatre, 1 event · last ')).count() == 1
+          and page.get_by_label(re.compile(r'^Gym, \d+ events? · last ')).count() == 1)
+    page.get_by_label('Search places').fill('zzz'); page.wait_for_timeout(300)
+    check('a search with no match says so', has('No places match “zzz”.'))
+    page.get_by_label('Search places').fill(''); page.wait_for_timeout(300)
+    page.get_by_label(re.compile(r'^Orpheum Theatre, ')).click(); page.wait_for_timeout(900)
+    check('tapping a place opens its page', page.get_by_label('Place name').input_value() == 'Orpheum Theatre')
+    page.go_back(); page.wait_for_timeout(700)
+    page.get_by_role('tab', name=re.compile('Tasks')).click(); page.wait_for_timeout(600)
+
     # Settings
     page.get_by_label('Settings').click(); page.wait_for_timeout(800)
     check('Settings has "New day starts at"', has('New day starts at') and has('4 AM'))
