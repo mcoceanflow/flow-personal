@@ -1,0 +1,26 @@
+name: EAS build status (temporary, read-only)
+on:
+  push:
+    branches: [eas-status]
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci
+      - name: Recent iOS builds
+        run: eas build:list --platform ios --limit 4 --non-interactive
+      - name: This build
+        run: eas build:view 0e826fe1-a05d-4b8a-8009-bb236ab1b91a
+      - name: Recent submissions
+        run: eas submit:list --platform ios --limit 3 --non-interactive || true
