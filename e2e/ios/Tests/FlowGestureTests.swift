@@ -10,9 +10,12 @@ final class FlowGestureTests: XCTestCase {
         app.launch()
         signInIfNeeded()
         XCTAssertTrue(text("Alpha").waitForExistence(timeout: 20), "Day list didn't load")
-        // The list first shows what's saved on the phone, then refreshes from the server and
-        // can shift. A drag that starts during that shift gets cancelled, so wait until still.
+        // Let the app finish starting up before any gesture. Right after the list appears the
+        // app is still busy, and a press-and-hold started then is taken by the list as a scroll
+        // (seen Dec 7: the list's scroll bar showed and Alpha never lifted). The old 15 s wait
+        // for a sign-in form that wasn't there used to hide this.
         waitUntilStill(text("Alpha"))
+        sleep(5)
     }
 
     // MARK: helpers
@@ -86,9 +89,15 @@ final class FlowGestureTests: XCTestCase {
             // "Sign in" can be any kind of element; the Return key submits the form too.
             let signIn = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Sign in'")).firstMatch
             if signIn.waitForExistence(timeout: 3) && signIn.isHittable { signIn.tap() } else { password.typeText("\n") }
-            if text("Alpha").waitForExistence(timeout: 20) { return }
+            // Signing in takes a few seconds; then the first load can take over 20 s on a slow
+            // runner (Dec 7), so wait for the form to go, then patiently for the list.
+            let formGone = Date().addingTimeInterval(15)
+            while Date() < formGone && email.exists && !text("Alpha").exists { usleep(500_000) }
+            if !email.exists && text("Alpha").waitForExistence(timeout: 60) { return }
+            if text("Alpha").exists { return }
             print("Sign-in attempt \(attempt) didn't reach the day list")
             shot("0-sign-in-attempt-\(attempt)")
+            if !email.exists { break } // signed in but the list never came: retyping won't help
         }
         print("SCREEN AFTER SIGN-IN:\n\(app.debugDescription)")
     }
