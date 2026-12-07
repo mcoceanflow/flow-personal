@@ -1,19 +1,24 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEvents } from '@/providers/EventsProvider';
 import { formatTimeRange, type Occurrence } from '@/lib/events';
-import { eventsLabel, placeHistory } from '@/lib/places';
+import { eventsLabel, isOnMap, mapsUrl, placeHistory, placeUsage } from '@/lib/places';
+import { canSearchMaps } from '@/lib/mapsSearch';
+import { PlacePicker } from '@/components/PlacePicker';
+import { PlacesMap } from '@/components/PlacesMap';
 import { peopleByEvent, withNames } from '@/lib/people';
 import { today } from '@/lib/dates';
 import { EventHistory, longDate } from '@/components/EventHistory';
-import { spacing, useTheme } from '@/theme';
+import { radius, spacing, useTheme } from '@/theme';
 
 /** A place: every event you've had there, newest first, and what's coming up. */
 export default function PlaceScreen() {
   const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { places, events, exceptions, people, eventPeople, renamePlace } = useEvents();
+  const { places, events, exceptions, people, eventPeople, renamePlace, setPlaceMaps } = useEvents();
+  const [finding, setFinding] = useState(false);
+  const usage = useMemo(() => placeUsage(events, exceptions), [events, exceptions]);
   const place = places.find((p) => p.id === id);
   const [name, setName] = useState(place?.name ?? '');
   const now = today();
@@ -73,6 +78,57 @@ export default function PlaceScreen() {
         </Text>
       </View>
 
+      {isOnMap(place) ? (
+        <View style={styles.mapBlock}>
+          <PlacesMap places={[place]} close style={styles.map} />
+          {place.address ? (
+            <Text style={[styles.address, { color: theme.text }]} selectable>
+              {place.address}
+            </Text>
+          ) : null}
+          <View style={styles.links}>
+            <Pressable onPress={() => Linking.openURL(mapsUrl(place))} accessibilityRole="link" hitSlop={8}>
+              <Text style={{ color: theme.accent, fontSize: 15 }}>Open in Apple Maps ›</Text>
+            </Pressable>
+            {canSearchMaps ? (
+              <Pressable onPress={() => setFinding(true)} accessibilityRole="button" hitSlop={8}>
+                <Text style={{ color: theme.textMuted, fontSize: 15 }}>Wrong place? Change</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      ) : canSearchMaps ? (
+        <Pressable
+          onPress={() => setFinding(true)}
+          style={({ pressed }) => [
+            styles.findBtn,
+            { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.7 : 1 },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Find on Apple Maps"
+        >
+          <Text style={{ color: theme.accent, fontSize: 16, fontWeight: '600' }}>Find on Apple Maps</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>
+            Puts this place on your map. Its name and events stay as they are.
+          </Text>
+        </Pressable>
+      ) : null}
+
+      <PlacePicker
+        key={finding ? 'open' : 'closed'}
+        visible={finding}
+        mode="match"
+        initialQuery={place.name}
+        current={{ placeId: place.id, name: place.name }}
+        places={places}
+        usage={usage}
+        onCancel={() => setFinding(false)}
+        onPick={(choice) => {
+          setFinding(false);
+          if (choice?.maps) setPlaceMaps(place.id, choice.maps);
+        }}
+      />
+
       <EventHistory past={past} upcoming={upcoming} meta={meta} />
     </ScrollView>
   );
@@ -85,4 +141,9 @@ const styles = StyleSheet.create({
   name: { fontSize: 26, fontWeight: '700', paddingVertical: spacing.xs, borderBottomWidth: StyleSheet.hairlineWidth },
   summary: { fontSize: 15, marginTop: spacing.xs },
   hint: { fontSize: 12 },
+  mapBlock: { gap: spacing.sm },
+  map: { height: 180 },
+  address: { fontSize: 15 },
+  links: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  findBtn: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, padding: spacing.md, gap: spacing.xs },
 });

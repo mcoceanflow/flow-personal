@@ -104,6 +104,17 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=exe) if exe else p.chromium.launch()
     ctx = b.new_context(viewport={'width': 393, 'height': 852}, timezone_id='America/Los_Angeles')
     ctx.add_init_script(f"localStorage.setItem('sb-demo-auth-token', {json.dumps(json.dumps(session))})")
+    # Stand in for the iPhone's Apple Maps search with made-up places.
+    ctx.add_init_script('''window.__flowFakeMapsSearch = { searchAsync: async (q) => {
+      const s = q.toLowerCase();
+      if (s.includes('fox')) return [
+        { name: 'Fox Theater', address: '1807 Telegraph Ave, Oakland, CA', latitude: 37.8076, longitude: -122.2697, mapsId: 'I-fox' },
+        { name: 'Fox Bakery', address: '9 Elm St, Oakland, CA', latitude: 37.81, longitude: -122.26, mapsId: 'I-bakery' }];
+      if (s.includes('orpheum')) return [
+        { name: 'Orpheum Theatre', address: '1192 Market St, San Francisco, CA', latitude: 37.7793, longitude: -122.4149, mapsId: 'I-orph' }];
+      return [];
+    } };''')
+    new_ids = {'place': 0, 'event': 0}
     writes = []
     def rest(r):
         url = r.request.url
@@ -119,11 +130,14 @@ with sync_playwright() as p:
             rows = [dict(id=f'new{i}', user_id=uid, created_at=iso(0, 9), updated_at=iso(0, 9), **row) for i, row in enumerate(rows)]
             return r.fulfill(status=201, json=rows, headers={'access-control-allow-origin': '*'})
         if r.request.method == 'POST' and '/places' in url:  # insert(...).select().single()
-            row = dict(id='newplace', user_id=uid, address=None, latitude=None, longitude=None, maps_id=None,
-                       created_at=iso(0, 9), updated_at=iso(0, 9), **json.loads(r.request.post_data or '{}'))
+            new_ids['place'] += 1
+            row = dict(id='newplace' if new_ids['place'] == 1 else f"newplace{new_ids['place']}", user_id=uid, address=None, latitude=None, longitude=None, maps_id=None,
+                       created_at=iso(0, 9), updated_at=iso(0, 9))
+            row.update(json.loads(r.request.post_data or '{}'))
             return r.fulfill(status=201, json=row, headers={'access-control-allow-origin': '*'})
         if r.request.method == 'POST' and '/events' in url:  # insert(...).select().single()
-            row = event(99, 'new', d(0)); row.update(json.loads(r.request.post_data or '{}'))
+            new_ids['event'] += 1
+            row = event(98 + new_ids['event'], 'new', d(0)); row.update(json.loads(r.request.post_data or '{}'))
             return r.fulfill(status=201, json=row, headers={'access-control-allow-origin': '*'})
         return r.fulfill(status=204, body='', headers={'access-control-allow-origin': '*'})
     ctx.route('**/demo.supabase.co/rest/v1/**', rest)
@@ -266,6 +280,24 @@ with sync_playwright() as p:
           any(m == 'POST' and '/places' in u and 'Nopa' in (b or '') for m, u, b in writes)
           and any(m == 'POST' and '/events' in u and 'newplace' in (b or '') and 'Nopa' in (b or '') for m, u, b in writes), str(writes))
     check('the new event shows in the list', has('Dinner with Sam'))
+    # Picking a place from Apple Maps
+    page.get_by_label('Add event').click(); page.wait_for_timeout(900)
+    writes.clear()
+    page.get_by_placeholder('Title').fill('Concert')
+    page.get_by_label('Add a place').click(); page.wait_for_timeout(700)
+    page.get_by_label('Search places').fill('fox'); page.wait_for_timeout(1000)
+    snap('9g-where-maps')
+    check('Where? also searches Apple Maps, with addresses',
+          has('On Apple Maps') and has('Fox Theater') and has('1807 Telegraph Ave, Oakland, CA') and has('Add “fox”'))
+    page.get_by_label('Search places').fill('zzzz'); page.wait_for_timeout(1000)
+    check('Apple Maps finding nothing says so', has('Nothing found on Apple Maps for “zzzz”.'))
+    page.get_by_label('Search places').fill('fox t'); page.wait_for_timeout(1000)
+    page.get_by_label('Fox Theater', exact=True).click(); page.wait_for_timeout(600)
+    check('the Maps place shows on the event', page.get_by_label('Place: Fox Theater. Tap to change').count() == 1)
+    page.get_by_label('Add', exact=True).click(); page.wait_for_timeout(1200)
+    check('a place picked from Apple Maps is saved with where it is',
+          any(m == 'POST' and '/places' in u and '37.8076' in (b or '') and 'I-fox' in (b or '')
+              and '1807 Telegraph' in (b or '') for m, u, b in writes), str(writes))
     # People at events
     check('the list shows who was at an event', has('with Sam Lee & Alex Kim'))
     page.get_by_text('Hamilton').first.click(); page.wait_for_timeout(900)
@@ -360,7 +392,28 @@ with sync_playwright() as p:
     page.get_by_label('Search places').fill(''); page.wait_for_timeout(300)
     page.get_by_label(re.compile(r'^Orpheum Theatre, ')).click(); page.wait_for_timeout(900)
     check('tapping a place opens its page', page.get_by_label('Place name').input_value() == 'Orpheum Theatre')
+    # Matching a place you typed to Apple Maps
+    check('a place not on the map offers "Find on Apple Maps"', page.get_by_label('Find on Apple Maps').count() == 1)
+    page.get_by_label('Find on Apple Maps').click(); page.wait_for_timeout(1200)
+    check('Find on Apple Maps searches for the place by its name',
+          page.get_by_label('Search Apple Maps').input_value() == 'Orpheum Theatre' and has('1192 Market St, San Francisco, CA'))
+    writes.clear()
+    page.get_by_label('Orpheum Theatre', exact=True).click(); page.wait_for_timeout(900)
+    check('matching saves where the place is', any(m == 'PATCH' and '/places' in u and 'id=eq.pl2' in u
+                                                 and '37.7793' in (b or '') and 'I-orph' in (b or '') for m, u, b in writes), str(writes))
+    snap('10c-place-on-map')
+    check('a place on the map shows its address, a map and Open in Apple Maps',
+          has('1192 Market St, San Francisco, CA') and has('Open in Apple Maps ›') and page.get_by_label('Map with 1 pin').count() == 1)
+    check('matching keeps your name for the place', page.get_by_label('Place name').input_value() == 'Orpheum Theatre')
     page.go_back(); page.wait_for_timeout(700)
+    page.get_by_label('Show on a map').click(); page.wait_for_timeout(800)
+    snap('10d-places-map')
+    check('the Places map shows every place on the map',
+          page.get_by_label('Map with 2 pins').count() == 1 and has(re.compile(r'^2 of 4 places are on the map')), )
+    page.get_by_label('Pin: Fox Theater').click(); page.wait_for_timeout(900)
+    check('tapping a pin opens the place', page.get_by_label('Place name').input_value() == 'Fox Theater')
+    page.go_back(); page.wait_for_timeout(700)
+    page.get_by_label('Show as a list').click(); page.wait_for_timeout(500)
     page.get_by_role('tab', name=re.compile('Tasks')).click(); page.wait_for_timeout(600)
 
     # Settings

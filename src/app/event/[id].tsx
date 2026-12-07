@@ -106,7 +106,7 @@ export default function EventScreen() {
   };
   /** The fields with the place's id, adding the place to Flow first if it's new. */
   const withPlace = async () => {
-    const place_id = place && !place.placeId ? await ensurePlace(place) : fields.place_id;
+    const place_id = place && (!place.placeId || place.maps) ? await ensurePlace(place) : fields.place_id;
     return { fields: { ...fields, place_id }, asEvent: { ...asEvent, place_id } };
   };
   const canSave = fields.title.length > 0;

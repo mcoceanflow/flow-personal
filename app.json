@@ -2,7 +2,7 @@
   "expo": {
     "name": "Flow",
     "slug": "flow-personal",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "scheme": "flow",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -51,7 +51,8 @@
             "backgroundColor": "#0EA5E9"
           }
         }
-      ]
+      ],
+      "expo-maps"
     ],
     "experiments": {
       "typedRoutes": true

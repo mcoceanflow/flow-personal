@@ -3,7 +3,13 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { CalEvent, EventException } from '../../src/lib/events';
 import {
+  cameraFor,
   eventsLabel,
+  findMapsMatch,
+  isOnMap,
+  mapsUrl,
+  metersBetween,
+  searchNear,
   groupByYear,
   isKnownPlace,
   matchPlaces,
@@ -134,5 +140,93 @@ describe('places', () => {
     assert.deepEqual(groupByYear(h.past).map(([y, l]) => [y, l.map((o) => o.title)]), [['2026', ['c']], ['2024', ['b', 'a']]]);
     assert.equal(eventsLabel(1), '1 event');
     assert.equal(eventsLabel(4), '4 events');
+  });
+
+  describe('Apple Maps', () => {
+    const at = (p: Place, latitude: number, longitude: number, maps_id: string | null = null): Place => ({
+      ...p,
+      latitude,
+      longitude,
+      maps_id,
+      address: '2025 Telegraph Ave, Oakland, CA',
+    });
+    const foxOnMap = at(fox, 37.8115, -122.2697, 'I-fox');
+    const maps = (latitude: number, longitude: number, maps_id: string | null = null) => ({
+      address: '2025 Telegraph Ave, Oakland, CA',
+      latitude,
+      longitude,
+      maps_id,
+    });
+
+    it('knows which places are on the map', () => {
+      assert.equal(isOnMap(foxOnMap), true);
+      assert.equal(isOnMap(fox), false);
+    });
+
+    it('measures distance', () => {
+      // Oakland to San Francisco is about 13 km.
+      const d = metersBetween({ latitude: 37.8044, longitude: -122.2712 }, { latitude: 37.7749, longitude: -122.4194 });
+      assert.ok(d > 12_000 && d < 14_500, String(d));
+    });
+
+    it('a Maps pick that is already one of your places is that place, keeping your name', () => {
+      // Same Apple Maps id, even with Apple's different name.
+      assert.deepEqual(resolvePlace({ name: 'Fox Theater', maps: maps(37.8115, -122.2697, 'I-fox') }, [foxOnMap]), {
+        placeId: 'fox',
+        name: 'The Fox Theatre',
+      });
+      // No id (older iPhone): same name at the same spot.
+      assert.equal(findMapsMatch(maps(37.81151, -122.26975), 'the fox theatre', [foxOnMap])?.id, 'fox');
+      // Same name somewhere else is a different place.
+      assert.equal(findMapsMatch(maps(40.7, -74.0), 'The Fox Theatre', [foxOnMap]), undefined);
+    });
+
+    it('a Maps pick with the name of a place you typed before puts that place on the map', () => {
+      const m = maps(37.8115, -122.2697, 'I-fox');
+      assert.deepEqual(resolvePlace({ name: 'The Fox Theatre', maps: m }, [fox, gym]), {
+        placeId: 'fox',
+        name: 'The Fox Theatre',
+        maps: m,
+      });
+    });
+
+    it('a new Maps pick is a new place with its location', () => {
+      const m = maps(37.77, -122.42, 'I-new');
+      assert.deepEqual(resolvePlace({ name: 'Nopa', maps: m }, [foxOnMap, gym]), { name: 'Nopa', maps: m });
+    });
+
+    it('links to Apple Maps', () => {
+      assert.equal(
+        mapsUrl({ name: 'The Fox & Co', latitude: 37.8, longitude: -122.27 }),
+        'https://maps.apple.com/?q=The%20Fox%20%26%20Co&ll=37.8,-122.27',
+      );
+    });
+
+    it('searches around the most recent place on the map', () => {
+      const gymOnMap = at(gym, 47.6, -122.3);
+      const usage = new Map([
+        ['fox', { count: 1, last: '2026-01-01' }],
+        ['gym', { count: 1, last: '2026-11-01' }],
+      ]);
+      assert.deepEqual(searchNear([foxOnMap, gymOnMap], usage), { latitude: 47.6, longitude: -122.3, radius: 80_000 });
+      assert.equal(searchNear([fox, gym], usage), null);
+    });
+
+    it('fits the camera around every pin', () => {
+      assert.equal(cameraFor([]), null);
+      const one = cameraFor([{ latitude: 37.8, longitude: -122.27 }]);
+      assert.deepEqual(one?.coordinates, { latitude: 37.8, longitude: -122.27 });
+      assert.ok(one!.zoom >= 13, String(one?.zoom));
+      const bay = cameraFor([
+        { latitude: 37.8, longitude: -122.27 },
+        { latitude: 37.77, longitude: -122.42 },
+      ]);
+      const country = cameraFor([
+        { latitude: 37.8, longitude: -122.27 },
+        { latitude: 40.7, longitude: -74.0 },
+      ]);
+      assert.ok(bay!.zoom > country!.zoom, `${bay?.zoom} vs ${country?.zoom}`);
+      assert.ok(country!.zoom >= 2 && country!.zoom <= 6, String(country?.zoom));
+    });
   });
 });

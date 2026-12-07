@@ -15,8 +15,41 @@ export type Place = {
   updated_at: string;
 };
 
-/** The place chosen in the "Where?" picker: one already in Flow, or a new name to add on save. */
-export type PlaceChoice = { placeId?: string; name: string };
+/** Where a place is on Apple Maps. */
+export type MapsInfo = { address: string | null; latitude: number; longitude: number; maps_id: string | null };
+
+/**
+ * The place chosen in the "Where?" picker: one already in Flow, or a new one to add on save.
+ * `maps` is set when it was picked from Apple Maps.
+ */
+export type PlaceChoice = { placeId?: string; name: string; maps?: MapsInfo };
+
+/** Whether a place has been matched to Apple Maps (so it can go on the map). */
+export function isOnMap(p: Pick<Place, 'latitude' | 'longitude'>): p is Place & { latitude: number; longitude: number } {
+  return typeof p.latitude === 'number' && typeof p.longitude === 'number';
+}
+
+/** Distance in meters between two points (good enough for "is this the same building"). */
+export function metersBetween(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }): number {
+  const rad = Math.PI / 180;
+  const dLat = (b.latitude - a.latitude) * rad;
+  const dLng = (b.longitude - a.longitude) * rad;
+  const h =
+    Math.sin(dLat / 2) ** 2 + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
+}
+
+/** The place in Flow that a place found on Apple Maps already is, if any. */
+export function findMapsMatch(maps: MapsInfo, name: string, places: Place[]): Place | undefined {
+  return (
+    // Same Apple Maps place.
+    (maps.maps_id ? places.find((p) => p.maps_id === maps.maps_id) : undefined) ||
+    // Same name at (nearly) the same spot.
+    places.find((p) => isOnMap(p) && norm(p.name) === norm(name) && metersBetween(p, maps) < 100) ||
+    // A place you typed before with this name, not matched to Maps yet: this is it.
+    places.find((p) => !isOnMap(p) && norm(p.name) === norm(name))
+  );
+}
 
 const norm = (s: string) => s.trim().toLowerCase();
 
@@ -28,6 +61,12 @@ export function resolvePlace(choice: PlaceChoice | null, places: Place[]): Place
   if (!choice) return null;
   const name = choice.name.trim();
   if (!name) return null;
+  if (choice.maps) {
+    const same = (choice.placeId && places.find((p) => p.id === choice.placeId)) || findMapsMatch(choice.maps, name, places);
+    if (!same) return { name, maps: choice.maps };
+    // An existing place: keep your name for it, and fill in where it is if it wasn't on the map yet.
+    return isOnMap(same) ? { placeId: same.id, name: same.name } : { placeId: same.id, name: same.name, maps: choice.maps };
+  }
   const match =
     (choice.placeId && places.find((p) => p.id === choice.placeId)) ||
     places.find((p) => norm(p.name) === norm(name));
@@ -155,4 +194,44 @@ export function groupByYear(occurrences: Occurrence[]): [string, Occurrence[]][]
     else groups.push([year, [o]]);
   }
   return groups;
+}
+
+/** A link that opens the place in Apple Maps. */
+export function mapsUrl(p: { name: string; latitude: number; longitude: number }): string {
+  return `https://maps.apple.com/?q=${encodeURIComponent(p.name)}&ll=${p.latitude},${p.longitude}`;
+}
+
+/**
+ * Where to look first when searching Apple Maps: around the place you went most recently that's on
+ * the map (so "Fox Theatre" finds the one in your town). Null if none is on the map yet.
+ */
+export function searchNear(
+  places: Place[],
+  usage: Map<string, { count: number; last: string }>,
+): { latitude: number; longitude: number; radius: number } | null {
+  let best: Place | null = null;
+  let bestDay = '';
+  for (const p of places) {
+    if (!isOnMap(p)) continue;
+    const day = usage.get(p.id)?.last ?? '';
+    if (!best || day > bestDay) {
+      best = p;
+      bestDay = day;
+    }
+  }
+  return best && isOnMap(best) ? { latitude: best.latitude, longitude: best.longitude, radius: 80_000 } : null;
+}
+
+/** A camera that shows every point: their middle, zoomed out to fit (zoom 3 = a continent, 15 = a street). */
+export function cameraFor(points: { latitude: number; longitude: number }[]): {
+  coordinates: { latitude: number; longitude: number };
+  zoom: number;
+} | null {
+  if (!points.length) return null;
+  const lats = points.map((p) => p.latitude);
+  const lngs = points.map((p) => p.longitude);
+  const [minLat, maxLat, minLng, maxLng] = [Math.min(...lats), Math.max(...lats), Math.min(...lngs), Math.max(...lngs)];
+  const span = Math.max(maxLat - minLat, (maxLng - minLng) * Math.cos(((minLat + maxLat) / 2) * (Math.PI / 180)), 0.005);
+  const zoom = Math.min(15, Math.max(2, Math.log2(360 / (span * 1.6))));
+  return { coordinates: { latitude: (minLat + maxLat) / 2, longitude: (minLng + maxLng) / 2 }, zoom: Math.round(zoom * 10) / 10 };
 }

@@ -11,7 +11,7 @@ import { AppState } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import type { CalEvent, EventException, EventPatch, Occurrence, OccurrenceFields } from '@/lib/events';
 import { resolveChoices, type EventPerson, type Person, type PersonChoice } from '@/lib/people';
-import { resolvePlace, type Place, type PlaceChoice } from '@/lib/places';
+import { resolvePlace, type MapsInfo, type Place, type PlaceChoice } from '@/lib/places';
 import { useAuth } from './AuthProvider';
 
 export type NewEvent = Omit<EventPatch, 'title' | 'start_date'> & { title: string; start_date: string };
@@ -46,6 +46,8 @@ type EventsState = {
    * (null for no place, or if it couldn't be saved).
    */
   ensurePlace: (choice: PlaceChoice | null) => Promise<string | null>;
+  /** Match a place to Apple Maps (where it is), or clear that with null. */
+  setPlaceMaps: (id: string, maps: MapsInfo | null) => Promise<void>;
   /** Rename a place; every event there shows the new name. */
   renamePlace: (id: string, name: string) => Promise<void>;
   /** Rename someone in Flow (shows everywhere they're listed; their phone contact isn't changed). */
@@ -348,12 +350,29 @@ export function EventsProvider({ children }: PropsWithChildren) {
     [commitLinks, commitPeople, refresh, run, userId],
   );
 
+  const setPlaceMaps = useCallback(
+    async (id: string, maps: MapsInfo | null) => {
+      const fields = maps ?? { address: null, latitude: null, longitude: null, maps_id: null };
+      commitPlaces(placesRef.current.map((p) => (p.id === id ? { ...p, ...fields } : p)));
+      await run(() => supabase.from('places').update(fields).eq('id', id));
+    },
+    [commitPlaces, run],
+  );
+
   const ensurePlace = useCallback(
     async (choice: PlaceChoice | null) => {
       const resolved = resolvePlace(choice, placesRef.current);
       if (!resolved) return null;
-      if (resolved.placeId) return resolved.placeId;
-      const { data, error: err } = await supabase.from('places').insert({ name: resolved.name }).select().single();
+      if (resolved.placeId) {
+        // A place you'd typed before, now picked from Apple Maps: it's on the map from now on.
+        if (resolved.maps) await setPlaceMaps(resolved.placeId, resolved.maps);
+        return resolved.placeId;
+      }
+      const { data, error: err } = await supabase
+        .from('places')
+        .insert({ name: resolved.name, ...(resolved.maps ?? {}) })
+        .select()
+        .single();
       if (err || !data) {
         setError(message(err ?? 'Could not add the place'));
         refresh();
@@ -362,7 +381,7 @@ export function EventsProvider({ children }: PropsWithChildren) {
       commitPlaces([...placesRef.current, data as Place]);
       return (data as Place).id;
     },
-    [commitPlaces, refresh],
+    [commitPlaces, refresh, setPlaceMaps],
   );
 
   const renamePlace = useCallback(
@@ -420,6 +439,7 @@ export function EventsProvider({ children }: PropsWithChildren) {
         deleteFuture,
         setEventPeople,
         ensurePlace,
+        setPlaceMaps,
         renamePlace,
         renamePerson,
       }}
