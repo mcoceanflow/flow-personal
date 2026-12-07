@@ -33,6 +33,16 @@ const assert = (ok, message) => {
   if (!ok) throw new Error(message);
 };
 
+/** Runs a write that the rules must refuse; if it slips through, undoes it and fails. */
+async function mustRefuse(write, undo) {
+  const r = await write();
+  if (!r.error && (r.data?.length ?? 1) > 0) {
+    if (undo) await undo(r.data);
+    throw new Error('the database accepted it');
+  }
+}
+const nobody = '00000000-0000-0000-0000-000000000000'; // an id that isn't the test account's
+
 const { data: auth, error } = await supabase.auth.signInWithPassword({
   email: env('TEST_USER_EMAIL'),
   password: env('TEST_USER_PASSWORD'),
@@ -99,6 +109,13 @@ await check('ticks a repeating task off for a day, and unticks it', async () => 
   must(await supabase.from('task_completions').delete().eq('task_id', parent.id).eq('day', today));
 });
 
+await check("cannot tick off a task that is not its own", async () => {
+  await mustRefuse(
+    () => supabase.from('task_completions').insert({ task_id: nobody, day: today }).select(),
+    (rows) => supabase.from('task_completions').delete().in('id', rows.map((r) => r.id)),
+  );
+});
+
 await check('cleans up (deleting a parent removes its steps)', async () => {
   must(await supabase.from('tasks').delete().in('id', created));
   const left = must(await supabase.from('tasks').select('id').like('title', '__check%'));
@@ -141,6 +158,13 @@ await check('cannot change an event that is not its own', async () => {
     .insert({ event_id: '00000000-0000-0000-0000-000000000000', original_date: today, cancelled: true })
     .select();
   if (!r.error) throw new Error('the database accepted it');
+});
+
+await check('cannot add a changed week to an event that is not its own', async () => {
+  await mustRefuse(
+    () => supabase.from('event_exceptions').insert({ event_id: nobody, original_date: today, cancelled: true }).select(),
+    (rows) => supabase.from('event_exceptions').delete().in('id', rows.map((r) => r.id)),
+  );
 });
 
 await check('rejects an end time before the start', async () => {
@@ -228,11 +252,61 @@ await check('cannot put an event at a place that is not its own', async () => {
   }
 });
 
+await check('cannot move an event to a place that is not its own', async () => {
+  const r = await supabase.from('events').update({ place_id: nobody }).eq('id', show.id).select();
+  const now = must(await supabase.from('events').select('place_id').eq('id', show.id));
+  if (now[0]?.place_id !== venue.id) {
+    must(await supabase.from('events').update({ place_id: venue.id }).eq('id', show.id));
+    throw new Error('the database accepted it');
+  }
+  assert(r.error || (r.data ?? []).length === 0, 'update reported success');
+});
+
+await check('a changed week can be at its own place, but not at someone else\'s', async () => {
+  const week = must(
+    await supabase
+      .from('event_exceptions')
+      .insert({ event_id: show.id, original_date: today, date: today, title: '__check show', place_id: venue.id })
+      .select()
+      .single(),
+  );
+  try {
+    await mustRefuse(() => supabase.from('event_exceptions').update({ place_id: nobody }).eq('id', week.id).select());
+    await mustRefuse(
+      () =>
+        supabase
+          .from('event_exceptions')
+          .insert({ event_id: show.id, original_date: '2099-01-01', date: '2099-01-01', title: '__check x', place_id: nobody })
+          .select(),
+      (rows) => supabase.from('event_exceptions').delete().in('id', rows.map((r) => r.id)),
+    );
+  } finally {
+    must(await supabase.from('event_exceptions').delete().eq('id', week.id));
+  }
+});
+
 await check('cleans up places (deleting a place keeps its events)', async () => {
   must(await supabase.from('places').delete().eq('id', venue.id));
   const kept = must(await supabase.from('events').select('id, place_id').eq('id', show.id));
   assert(kept.length === 1 && kept[0].place_id === null, JSON.stringify(kept));
   must(await supabase.from('events').delete().eq('id', show.id));
+});
+
+
+// Signed out: nobody without an account sees or adds anything.
+const visitor = createClient(env('EXPO_PUBLIC_SUPABASE_URL'), env('EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY'), {
+  auth: { persistSession: false },
+});
+await check('signed out: every table reads as empty and refuses writes', async () => {
+  const tables = ['tasks', 'task_completions', 'events', 'event_exceptions', 'people', 'event_people', 'places'];
+  for (const t of tables) {
+    const r = await visitor.from(t).select('*').limit(1);
+    assert(r.error || r.data.length === 0, `${t}: a signed-out visitor could read rows`);
+  }
+  await mustRefuse(
+    () => visitor.from('tasks').insert({ title: '__check visitor', user_id: me }).select(),
+    () => supabase.from('tasks').delete().eq('title', '__check visitor'),
+  );
 });
 
 console.log(failures.length ? `\n${failures.length} failed` : '\nAll database checks passed');

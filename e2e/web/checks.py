@@ -416,11 +416,146 @@ with sync_playwright() as p:
     page.get_by_label('Show as a list').click(); page.wait_for_timeout(500)
     page.get_by_role('tab', name=re.compile('Tasks')).click(); page.wait_for_timeout(600)
 
+    page.get_by_role('tab', name=re.compile('Calendar')).click(); page.wait_for_timeout(900)
+    # Editing a repeating event: this event only, or all future events
+    def open_event(ev_id, date):
+        # A fresh start each time (so no earlier change carries over), then the app's own navigation.
+        page.goto('http://127.0.0.1:8766/'); page.wait_for_timeout(2500)
+        page.evaluate(f"window.history.pushState(null, '', '/event/{ev_id}?date={date}'); dispatchEvent(new PopStateEvent('popstate'))")
+        page.wait_for_timeout(1200)
+    def set_scope(scope):
+        page.evaluate(f"window.__flowFakeScope = {json.dumps(scope)}")
+    week2 = d(14)
+    writes.clear()
+    open_event('e1', week2)
+    check('a repeating event opens on the week tapped', page.get_by_placeholder('Title').input_value() == 'Personal training')
+    page.get_by_placeholder('Title').fill('PT with Jo')
+    set_scope(None)
+    page.get_by_label('Save', exact=True).click(); page.wait_for_timeout(700)
+    check('Cancel in "this or all future?" keeps the screen open and saves nothing',
+          page.get_by_placeholder('Title').count() == 1 and not writes, str(writes))
+    set_scope('one')
+    page.get_by_label('Save', exact=True).click(); page.wait_for_timeout(1000)
+    check('"This event only" saves a change for that week alone',
+          any(m == 'POST' and 'event_exceptions' in u and 'PT with Jo' in (b or '') and week2 in (b or '') for m, u, b in writes)
+          and not any('/events' in u and 'event_exceptions' not in u for m, u, _ in writes), str(writes))
+    writes.clear()
+    open_event('e1', week2)
+    page.get_by_placeholder('Title').fill('PT with Jo')
+    set_scope('future')
+    page.get_by_label('Save', exact=True).click(); page.wait_for_timeout(1200)
+    check('"All future events" from a later week ends the old series there and starts a new one',
+          any(m == 'PATCH' and '/events' in u and 'id=eq.e1' in u and week2 in (b or '') and 'ended_on' in (b or '') for m, u, b in writes)
+          and any(m == 'POST' and '/events' in u and 'event_exceptions' not in u and 'PT with Jo' in (b or '') and week2 in (b or '')
+                  for m, u, b in writes), str(writes))
+    writes.clear()
+    open_event('e1', d(0))
+    set_scope('future')
+    page.get_by_placeholder('Title').fill('Training')
+    page.get_by_label('Save', exact=True).click(); page.wait_for_timeout(1200)
+    check('"All future events" from the first week just changes the series',
+          any(m == 'PATCH' and '/events' in u and 'id=eq.e1' in u and 'Training' in (b or '') and 'ended_on' not in (b or '') for m, u, b in writes)
+          and not any(m == 'POST' and '/events' in u and 'event_exceptions' not in u for m, u, _ in writes), str(writes))
+    writes.clear()
+    open_event('e3', d(8))
+    set_scope('future')
+    page.get_by_text('Delete event').click(); page.wait_for_timeout(1000)
+    check('deleting all future events ends the series from that week',
+          any(m == 'PATCH' and '/events' in u and 'id=eq.e3' in u and 'ended_on' in (b or '') and d(8) in (b or '') for m, u, b in writes), str(writes))
+    page.goto('http://127.0.0.1:8766/'); page.wait_for_timeout(2500)
+
+    page.get_by_role('tab', name=re.compile('Tasks')).click(); page.wait_for_timeout(600)
+    # Swipe left to delete (tasks and events)
+    def swipe_left(text):
+        row = page.get_by_text(re.compile('^' + re.escape(text))).locator('visible=true').first
+        row.scroll_into_view_if_needed(); box = row.bounding_box()
+        x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+        # A finger, not the mouse: on the web the mouse drag reads as a tap.
+        cdp = page.context.new_cdp_session(page)
+        touch = lambda kind, px: cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': px})
+        touch('touchStart', [{'x': x, 'y': y}])
+        for i in range(1, 11): touch('touchMove', [{'x': x - 12 * i, 'y': y + 1}]); page.wait_for_timeout(16)
+        touch('touchEnd', []); page.wait_for_timeout(500)
+        cdp.detach()
+    if page.get_by_label('Back to today').locator('visible=true').count():
+        page.get_by_label('Back to today').locator('visible=true').first.click(); page.wait_for_timeout(600)
+    writes.clear()
+    swipe_left('Reply to Sam')
+    check('swiping a task left shows its Delete button', page.get_by_label('Delete "Reply to Sam"').locator('visible=true').count() == 1)
+    page.get_by_label('Delete "Reply to Sam"').locator('visible=true').first.click(); page.wait_for_timeout(900)
+    check('Delete removes the task', not has('Reply to Sam')
+          and any(m == 'DELETE' and '/tasks' in u and f'id=eq.{tid(4)}' in u for m, u, _ in writes), str(writes))
+    page.get_by_role('tab', name=re.compile('Calendar')).click(); page.wait_for_timeout(900)
+    writes.clear()
+    swipe_left('Personal training')
+    page.get_by_label('Delete "Personal training"').locator('visible=true').first.click(); page.wait_for_timeout(900)
+    check('swiping a repeating event deletes just that one (this event only)',
+          any(m == 'POST' and 'event_exceptions' in u and '"cancelled":true' in (b or '').replace(' ', '') and d(0) in (b or '')
+              for m, u, b in writes)
+          and not any('/events' in u and 'event_exceptions' not in u for m, u, _ in writes), str(writes))
+    # A fresh start: on the web build, only the first swipe on the Calendar opens a row (the
+    # Tasks list doesn't do this; on the iPhone, swipes are checked by hand for now).
+    page.goto('http://127.0.0.1:8766/'); page.wait_for_timeout(2500)
+    page.get_by_role('tab', name=re.compile('Calendar')).click(); page.wait_for_timeout(900)
+    if day(9).count(): day(9).click(); page.wait_for_timeout(1000)
+    writes.clear()
+    swipe_left('Hamilton')
+    page.get_by_label('Delete "Hamilton"').locator('visible=true').first.click(); page.wait_for_timeout(900)
+    check('swiping a one-off event deletes it', not has('Hamilton')
+          and any(m == 'DELETE' and '/events' in u and 'id=eq.e2' in u for m, u, _ in writes), str(writes))
+    snap('11-swiped')
+    page.get_by_role('tab', name=re.compile('Tasks')).click(); page.wait_for_timeout(600)
+
     # Settings
     page.get_by_label('Settings').click(); page.wait_for_timeout(800)
     check('Settings has "New day starts at"', has('New day starts at') and has('4 AM'))
     check(f'Settings shows the update version ({APP_VERSION})', has(f'Flow {APP_VERSION}'))
     snap('6-settings')
+
+    # "New day starts at": at 3 AM, a 4 AM start still shows yesterday, and the choice is kept
+    early = ctx.new_page()
+    early.clock.install(time=datetime.datetime.combine(datetime.date.fromisoformat(d(0)), datetime.time(3, 0), tz))
+    early.goto('http://127.0.0.1:8766/'); early.wait_for_timeout(2500)
+    title = lambda: early.get_by_label(re.compile('Tap for Flow mode')).first.get_attribute('aria-label') or ''
+    long_day = lambda n: datetime.date.fromisoformat(d(n)).strftime('%a, %b %-d')
+    before = title()
+    early.get_by_label('Settings').click(); early.wait_for_timeout(700)
+    early.get_by_role('radio', name='4 AM').click(); early.wait_for_timeout(300)
+    check('picking 4 AM explains it', early.get_by_text('Until 4 AM, Flow keeps showing the previous day', exact=False).count() > 0)
+    early.go_back(); early.wait_for_timeout(800)
+    check('at 3 AM with a 4 AM start, Today is still yesterday', before.startswith(long_day(0) + '.') and title().startswith(long_day(-1) + '.'), f'{before} -> {title()}')
+    early.reload(); early.wait_for_timeout(2500)
+    check('the start-of-day choice is kept after restarting', title().startswith(long_day(-1) + '.'), title())
+    early.get_by_label('Settings').click(); early.wait_for_timeout(700)
+    early.get_by_role('radio', name='Midnight').click(); early.wait_for_timeout(300)
+    early.close()
+
+    # Signed out: the sign-in screen
+    out = b.new_context(viewport={'width': 393, 'height': 852}, timezone_id='America/Los_Angeles')
+    def token(r):
+        body = json.loads(r.request.post_data or '{}')
+        if body.get('password') == 'right-password':
+            return r.fulfill(status=200, json=session, headers={'access-control-allow-origin': '*'})
+        return r.fulfill(status=400, json={'error': 'invalid_grant', 'error_description': 'Invalid login credentials'},
+                         headers={'access-control-allow-origin': '*'})
+    out.route('**/demo.supabase.co/auth/v1/token**', token)
+    out.route('**/demo.supabase.co/rest/v1/**', rest)
+    sp = out.new_page()
+    sp.on('pageerror', lambda e: errors.append(str(e)))
+    sp.goto('http://127.0.0.1:8766/'); sp.wait_for_timeout(2500)
+    check('signed out, Flow shows the sign-in screen and no tasks',
+          sp.get_by_placeholder('Email').count() == 1 and sp.get_by_placeholder('Password').count() == 1
+          and sp.get_by_text('Call the dentist').count() == 0)
+    sp.get_by_placeholder('Email').fill('tester@example.com')
+    sp.get_by_placeholder('Password').fill('wrong')
+    sp.get_by_text('Sign in', exact=True).click(); sp.wait_for_timeout(1200)
+    check('a wrong password says so and stays on sign-in',
+          sp.get_by_text('Invalid login credentials').count() == 1 and sp.get_by_placeholder('Email').count() == 1)
+    sp.get_by_placeholder('Password').fill('right-password')
+    sp.get_by_text('Sign in', exact=True).click(); sp.wait_for_timeout(2500)
+    check('the right password opens Today', sp.get_by_text('Call the dentist').count() > 0)
+    if shots: sp.screenshot(path=f'{shots}/12-signed-in.png')
+    out.close()
 
     check('no errors in the app', not errors, '; '.join(errors[:3]))
     b.close()

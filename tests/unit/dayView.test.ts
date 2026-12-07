@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildDay, type Section } from '../../src/lib/dayView';
-import { freezeAt, task, tick } from './helpers';
+import { freezeAt, local, task, tick } from './helpers';
 
 /** Titles (and meta lines) per section, e.g. { day: ['Alpha', 'Guitar [↻ 2 of 5 this week]'] }. */
 function view(sections: Section[], withMeta = false) {
@@ -23,7 +23,7 @@ describe('one day at a time', () => {
       task('Late task', { due_date: '2026-11-30' }),
       task('Future task', { due_date: '2026-12-05' }),
       task('Someday task'),
-      task('Done today', { due_date: '2026-12-02', completed_at: '2026-12-02T18:00:00Z' }),
+      task('Done today', { due_date: '2026-12-02', completed_at: local('2026-12-02T10:00') }),
     ];
     assert.deepEqual(view(buildDay(tasks, [], '2026-12-02', false)), {
       day: ['Late task', 'Today task'],
@@ -47,7 +47,7 @@ describe('one day at a time', () => {
     const tasks = [
       task('Open then', { due_date: '2026-11-30' }),
       task('Due today', { due_date: '2026-12-02' }),
-      task('Done that day', { due_date: '2026-12-01', completed_at: '2026-12-01T20:00:00Z' }),
+      task('Done that day', { due_date: '2026-12-01', completed_at: local('2026-12-01T12:00') }),
     ];
     assert.deepEqual(view(buildDay(tasks, [], '2026-12-01', false)), { day: ['Open then'], done: ['Done that day'] });
   });
@@ -61,7 +61,7 @@ describe('one day at a time', () => {
     const tasks = [
       task('Open', { due_date: '2026-12-02' }),
       task('Someday'),
-      task('Done', { due_date: '2026-12-02', completed_at: '2026-12-02T18:00:00Z' }),
+      task('Done', { due_date: '2026-12-02', completed_at: local('2026-12-02T10:00') }),
     ];
     const sections = buildDay(tasks, [], '2026-12-02', true);
     assert.deepEqual(view(sections), { day: ['Open'] });
@@ -80,9 +80,9 @@ describe('one day at a time', () => {
 
   it('lists Done newest first', () => {
     const tasks = [
-      task('Morning', { due_date: '2026-12-02', completed_at: '2026-12-02T15:00:00Z' }),
-      task('Evening', { due_date: '2026-12-02', completed_at: '2026-12-03T02:00:00Z' }),
-      task('Noon', { due_date: '2026-12-02', completed_at: '2026-12-02T20:00:00Z' }),
+      task('Morning', { due_date: '2026-12-02', completed_at: local('2026-12-02T07:00') }),
+      task('Evening', { due_date: '2026-12-02', completed_at: local('2026-12-02T18:00') }),
+      task('Noon', { due_date: '2026-12-02', completed_at: local('2026-12-02T12:00') }),
     ];
     assert.deepEqual(view(buildDay(tasks, [], '2026-12-02', false)).done, ['Evening', 'Noon', 'Morning']);
   });
@@ -172,7 +172,7 @@ describe('steps (subtasks)', () => {
   });
 
   it('steps of a one-off parent stay ticked', () => {
-    const done = { ...scales, completed_at: '2026-12-01T18:00:00Z' };
+    const done = { ...scales, completed_at: local('2026-12-01T10:00') };
     const [entry] = buildDay([parent, done, equinox], [], '2026-12-02', false)[0].data;
     assert.deepEqual(entry.subtasks.map((s) => s.done), [true, false]);
   });
@@ -184,5 +184,20 @@ describe('steps (subtasks)', () => {
     const today = buildDay([daily, scales, equinox], ticks, '2026-12-02', false);
     assert.equal(yesterday[0].data[0].subtasks[0].done, true);
     assert.equal(today[0].data[0].subtasks[0].done, false);
+  });
+});
+
+describe('traveling', () => {
+  it('a repeating task ticked late at home still counts for that day in another time zone', () => {
+    const home = process.env.TZ;
+    const water = task('Water plants', { due_date: '2026-11-01', recurrence: { kind: 'daily' } });
+    const late = tick('Water plants', '2026-12-01', local('2026-12-01T23:30'));
+    try {
+      process.env.TZ = 'America/New_York'; // 2:30 AM on Dec 2 there
+      assert.deepEqual(view(buildDay([water], [late], '2026-12-01', false)).done, ['Water plants']);
+      assert.deepEqual(view(buildDay([water], [late], '2026-12-02', false)).day, ['Water plants']);
+    } finally {
+      process.env.TZ = home;
+    }
   });
 });

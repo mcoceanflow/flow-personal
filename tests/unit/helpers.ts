@@ -4,7 +4,8 @@ import { setDayRolloverHour } from '../../src/lib/dates';
 import type { Completion, Task } from '../../src/lib/types';
 
 /**
- * Freeze the clock at a local time (tests run with TZ=America/Los_Angeles, the owner's zone).
+ * Freeze the clock at a local time. Tests run in the owner's zone (America/Los_Angeles) and again
+ * in two others (`npm run test:zones`), so always give times as local clock times, never UTC.
  * Returns a function that unfreezes it.
  */
 export function freezeAt(local: string, rolloverHour = 0) {
@@ -14,6 +15,11 @@ export function freezeAt(local: string, rolloverHour = 0) {
     mock.timers.reset();
     setDayRolloverHour(0);
   };
+}
+
+/** A timestamp for a local clock time ("2026-12-02T10:00"), whatever the time zone. */
+export function local(clock: string): string {
+  return new Date(clock).toISOString();
 }
 
 let n = 0;

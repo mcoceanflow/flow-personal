@@ -33,6 +33,8 @@ jobs:
         run: npx expo lint
       - name: Logic tests
         run: npm test
+      - name: Logic tests in other time zones (traveling)
+        run: npm run test:zones
 
   screens:
     runs-on: ubuntu-latest

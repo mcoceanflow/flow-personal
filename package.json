@@ -41,7 +41,8 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "test": "TZ=America/Los_Angeles tsx --test tests/unit/*.test.ts"
+    "test": "TZ=America/Los_Angeles tsx --test tests/unit/*.test.ts",
+    "test:zones": "TZ=Pacific/Auckland tsx --test tests/unit/*.test.ts && TZ=America/New_York tsx --test tests/unit/*.test.ts"
   },
   "private": true
 }

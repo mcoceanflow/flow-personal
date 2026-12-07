@@ -7,8 +7,12 @@ export type Scope = 'one' | 'future';
  * future ones (like the iPhone Calendar)? Resolves null if cancelled.
  */
 export function askScope(action: 'save' | 'delete', title: string): Promise<Scope | null> {
-  // The web preview has no alert dialogs; treat it as "just this one".
-  if (Platform.OS === 'web') return Promise.resolve('one');
+  // The web preview has no alert dialogs; treat it as "just this one", unless the screen checks
+  // set window.__flowFakeScope to answer 'future' (or null for Cancel).
+  if (Platform.OS === 'web') {
+    const fake = globalThis as { __flowFakeScope?: Scope | null };
+    return Promise.resolve('__flowFakeScope' in fake ? (fake.__flowFakeScope ?? null) : 'one');
+  }
   const del = action === 'delete';
   return new Promise((resolve) => {
     Alert.alert(
