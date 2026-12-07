@@ -12,6 +12,9 @@
       "bundleIdentifier": "com.mcoceanflow.flow-personal",
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Flow doesn't use your location. Its maps only show places you've saved."
       }
     },
     "android": {
