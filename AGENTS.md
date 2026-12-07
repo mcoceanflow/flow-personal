@@ -118,7 +118,11 @@ in the same change; when fixing a bug, first add a test that fails because of it
 3. **iPhone gesture tests** (`ios-sim-test.yml`, ~40 min): run automatically on pushes that touch
    drag/swipe/sheet code, native deps or app config (see its `paths`), or by hand with
    `gh workflow run ios-sim-test.yml --ref <branch>`. Add a test in `e2e/ios/Tests` for new gestures.
-   Don't wait on it for unrelated changes.
+   Don't wait on it for unrelated changes. Each test gets one automatic retry (a slow GitHub Mac
+   can time out launching the app); `SUMMARY.txt` lists any test that needed it. A test that keeps
+   needing the retry is flaky or hiding a real bug: look into it rather than relying on the retry.
+   Before a gesture, wait for the list to stop moving (`waitUntilStill`), and aim at points measured
+   from the list itself, not from the screen size (simulator models differ).
 
 Tell the owner in a line which layers ran and passed.
 
@@ -137,6 +141,6 @@ Two ways, both with fake data only (the repo is public, and stays public by the 
   downloads are blocked from cloud sessions). Use it for anything involving gestures, sheets or
   native behaviour; the web preview can't reproduce those. Rows are matched by text inside their
   combined accessibility label (e.g. `Complete "Alpha", Alpha`). The screen recording is unreliable;
-  rely on the screenshots. Known open item: the auto-scroll test has passed once and failed once.
+  rely on the screenshots.
 
 The owner still tests feel and gestures on his phone.

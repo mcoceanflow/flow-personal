@@ -10,6 +10,9 @@ final class FlowGestureTests: XCTestCase {
         app.launch()
         signInIfNeeded()
         XCTAssertTrue(text("Alpha").waitForExistence(timeout: 20), "Day list didn't load")
+        // The list first shows what's saved on the phone, then refreshes from the server and
+        // can shift. A drag that starts during that shift gets cancelled, so wait until still.
+        waitUntilStill(text("Alpha"))
     }
 
     // MARK: helpers
@@ -50,9 +53,31 @@ final class FlowGestureTests: XCTestCase {
         }
     }
 
+    /// Waits until `element` stays in the same place for a second (the list has finished loading).
+    func waitUntilStill(_ element: XCUIElement, timeout: TimeInterval = 10) {
+        let deadline = Date().addingTimeInterval(timeout)
+        var last = element.frame
+        var stillSince = Date()
+        while Date() < deadline {
+            usleep(250_000)
+            let now = element.frame
+            if now != last { last = now; stillSince = Date() }
+            else if Date().timeIntervalSince(stillSince) >= 1 { return }
+        }
+        print("\(element) kept moving for \(Int(timeout))s")
+    }
+
+    /// The scrolling day list (the scroll view holding `row`).
+    func list(holding row: String) -> XCUIElement {
+        app.scrollViews.containing(NSPredicate(format: "label CONTAINS %@", row)).firstMatch
+    }
+
     func signInIfNeeded() {
         let email = app.textFields.matching(NSPredicate(format: "placeholderValue == 'Email'")).firstMatch
-        guard email.waitForExistence(timeout: 15) else { return } // already signed in
+        // Whichever shows first: the day list (already signed in) or the sign-in form.
+        let deadline = Date().addingTimeInterval(20)
+        while Date() < deadline && !email.exists && !text("Alpha").exists { usleep(250_000) }
+        guard email.exists else { return } // already signed in
         let env = ProcessInfo.processInfo.environment
         let password = app.secureTextFields.matching(NSPredicate(format: "placeholderValue == 'Password'")).firstMatch
         for attempt in 1...3 {
@@ -129,13 +154,24 @@ final class FlowGestureTests: XCTestCase {
 
     /// Holding a task near the bottom edge scrolls the list.
     func test4_AutoScrollAtEdge() {
-        let window = app.windows.firstMatch.frame
+        let delta = text("Delta")
+        let filler = text("Filler 06")
+        let days = list(holding: "Delta")
+        XCTAssertTrue(days.exists, "Couldn't find the day list")
+        waitUntilStill(delta)
+        shot("4a-before-auto-scroll")
+        // Aim inside the list's own bottom edge zone (80 pt), wherever the list ends on this
+        // simulator, so the finger is never on the "Add a task" bar below it.
+        let edge = days.frame.maxY - 30
         let nearBottom = app.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: window.width * 0.4, dy: window.height - 150))
-        drag(text("Delta"), to: nearBottom, holdAtEnd: 3)
+            .withOffset(CGVector(dx: days.frame.midX, dy: edge))
+        let fillerBefore = filler.frame.minY
+        print("List \(days.frame), Delta at \(delta.frame.minY), Filler 06 at \(fillerBefore), finger to \(edge)")
+        drag(delta, to: nearBottom, holdAtEnd: 3)
         sleep(1)
-        shot("4-after-auto-scroll")
-        XCTAssertGreaterThan(text("Delta").frame.minY, text("Filler 06").frame.minY, "Delta should have travelled down the list")
+        shot("4b-after-auto-scroll")
+        XCTAssertLessThan(filler.frame.minY, fillerBefore - 100, "The list didn't scroll while holding at the bottom edge")
+        XCTAssertGreaterThan(delta.frame.minY, filler.frame.minY, "Delta should have travelled down the list")
     }
 }
 
