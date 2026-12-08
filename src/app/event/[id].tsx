@@ -9,7 +9,7 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { PlacePicker } from '@/components/PlacePicker';
 import { placeUsage, type PlaceChoice } from '@/lib/places';
 import { choiceKey, peopleByEvent, type PersonChoice } from '@/lib/people';
-import { addMinutes, occurrenceOf, type EventRecurrence } from '@/lib/events';
+import { addMinutes, daysBetween, maxSpan, occurrenceOf, shiftDay, type EventRecurrence } from '@/lib/events';
 import { describeRecurrence, type Recurrence } from '@/lib/recurrence';
 import { today } from '@/lib/dates';
 import { radius, spacing, useTheme } from '@/theme';
@@ -61,6 +61,9 @@ export default function EventScreen() {
   const usage = useMemo(() => placeUsage(events, exceptions), [events, exceptions]);
   const [notes, setNotes] = useState(occ?.notes ?? '');
   const [date, setDate] = useState(occ?.date ?? dateParam ?? today());
+  // The last day, for an event that lasts several days (a trip); the same as `date` otherwise.
+  const [endDate, setEndDate] = useState(occ?.end_date ?? occ?.date ?? dateParam ?? today());
+  const multiDay = endDate > date;
   const [allDay, setAllDay] = useState(occ ? !occ.start_time : false);
   const [start, setStart] = useState(occ?.start_time ?? nextHour());
   const [end, setEnd] = useState(occ?.end_time ?? addMinutes(occ?.start_time ?? nextHour(), 60));
@@ -88,6 +91,7 @@ export default function EventScreen() {
   const fields = {
     title: title.trim(),
     date,
+    end_date: multiDay ? endDate : date,
     start_time: allDay ? null : start,
     end_time: allDay ? null : end,
     location: place?.name.trim() || null,
@@ -97,6 +101,7 @@ export default function EventScreen() {
   const asEvent: NewEvent = {
     title: fields.title,
     start_date: date,
+    end_date: multiDay ? endDate : null,
     start_time: fields.start_time,
     end_time: fields.end_time,
     location: fields.location,
@@ -109,12 +114,16 @@ export default function EventScreen() {
     const place_id = place && (!place.placeId || place.maps) ? await ensurePlace(place) : fields.place_id;
     return { fields: { ...fields, place_id }, asEvent: { ...asEvent, place_id } };
   };
-  const canSave = fields.title.length > 0;
+  // A repeating event can't last so long that it runs into the next time it repeats.
+  const span = daysBetween(date, endDate);
+  const tooLong = span > maxSpan(repeat);
+  const canSave = fields.title.length > 0 && !tooLong;
 
   const changedOccurrence =
     occ &&
     (fields.title !== occ.title ||
       fields.date !== occ.date ||
+      fields.end_date !== occ.end_date ||
       fields.start_time !== occ.start_time ||
       fields.end_time !== occ.end_time ||
       fields.location !== occ.location ||
@@ -188,14 +197,27 @@ export default function EventScreen() {
   };
 
   const onStart = (t: string) => {
-    // Keep the same length when the start moves, as the iPhone Calendar does.
+    setStart(t);
+    // Over several days the end stays put; otherwise keep the same length when the start
+    // moves, as the iPhone Calendar does.
+    if (multiDay) return;
     const [sh, sm] = start.split(':').map(Number);
     const [eh, em] = end.split(':').map(Number);
     const length = Math.max(0, eh * 60 + em - (sh * 60 + sm));
-    setStart(t);
     setEnd(addMinutes(t, length || 60));
   };
-  const onEnd = (t: string) => setEnd(t < start ? start : t);
+  const onEnd = (t: string) => setEnd(!multiDay && t < start ? start : t);
+  // Moving the first day moves the last one with it, keeping the length (like the iPhone).
+  const onStartDate = (d: string) => {
+    setDate(d);
+    setEndDate(shiftDay(d, span));
+  };
+  const onEndDate = (d: string) => {
+    const next = d < date ? date : d;
+    setEndDate(next);
+    // Back to one day: the end can't be before the start.
+    if (next === date && end < start) setEnd(addMinutes(start, 60));
+  };
 
   const field = [styles.field, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.text }];
   const rowBorder = { borderBottomColor: theme.border };
@@ -316,10 +338,6 @@ export default function EventScreen() {
 
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <View style={[styles.row, rowBorder]}>
-          <Text style={[styles.rowLabel, { color: theme.text }]}>Date</Text>
-          <DateTimeField mode="date" value={date} onChange={setDate} label="Date" />
-        </View>
-        <View style={[styles.row, allDay ? null : rowBorder]}>
           <Text style={[styles.rowLabel, { color: theme.text }]}>All day</Text>
           <Switch
             value={allDay}
@@ -328,19 +346,28 @@ export default function EventScreen() {
             accessibilityLabel="All day"
           />
         </View>
-        {!allDay && (
-          <>
-            <View style={[styles.row, rowBorder]}>
-              <Text style={[styles.rowLabel, { color: theme.text }]}>Starts</Text>
-              <DateTimeField mode="time" value={start} onChange={onStart} label="Start time" />
-            </View>
-            <View style={styles.row}>
-              <Text style={[styles.rowLabel, { color: theme.text }]}>Ends</Text>
-              <DateTimeField key={`end-${start}`} mode="time" value={end} onChange={onEnd} label="End time" />
-            </View>
-          </>
-        )}
+        <View style={[styles.row, rowBorder]}>
+          <Text style={[styles.rowLabel, { color: theme.text }]}>Starts</Text>
+          <View style={styles.pickers}>
+            <DateTimeField mode="date" value={date} onChange={onStartDate} label="Date" />
+            {!allDay && <DateTimeField mode="time" value={start} onChange={onStart} label="Start time" />}
+          </View>
+        </View>
+        <View style={styles.row}>
+          <Text style={[styles.rowLabel, { color: theme.text }]}>Ends</Text>
+          <View style={styles.pickers}>
+            <DateTimeField key={`end-${date}`} mode="date" value={endDate} onChange={onEndDate} label="End date" />
+            {!allDay && (
+              <DateTimeField key={`end-${start}-${endDate}`} mode="time" value={end} onChange={onEnd} label="End time" />
+            )}
+          </View>
+        </View>
       </View>
+      {multiDay ? (
+        <Text style={[styles.hint, { color: theme.textMuted, marginTop: -spacing.sm }]}>
+          {span + 1} days. Shows on every day from start to end, so you can see you’re busy.
+        </Text>
+      ) : null}
 
       <View style={styles.section}>
         <Text style={[styles.label, { color: theme.textMuted }]}>
@@ -351,6 +378,12 @@ export default function EventScreen() {
           onChange={(r: Recurrence | null) => setRepeat(r as EventRecurrence | null)}
           fixedDaysOnly
         />
+        {tooLong && repeat && (
+          <Text style={[styles.hint, { color: theme.danger }]}>
+            A {span + 1}-day event can’t repeat {describeRecurrence(repeat, null).toLowerCase()}: it would run into
+            the next one. Shorten it or pick a longer repeat.
+          </Text>
+        )}
         {occ?.repeating && (
           <Text style={[styles.hint, { color: theme.textMuted }]}>
             {occ.date !== occ.originalDate
@@ -401,6 +434,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   rowLabel: { fontSize: 16 },
+  pickers: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   peopleRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -19,6 +19,11 @@ export type CalEvent = {
   place_id?: string | null;
   /** The day it's on; for a repeating event, the first occurrence. */
   start_date: string;
+  /**
+   * The last day it's on, for an event that lasts several days (a trip); null = the day it
+   * starts. A timed one ends at end_time on this day. Repeating ones keep this length each time.
+   */
+  end_date?: string | null;
   /** Null = all day. */
   start_time: string | null;
   end_time: string | null;
@@ -30,7 +35,7 @@ export type CalEvent = {
 };
 
 export type EventPatch = Partial<
-  Pick<CalEvent, 'title' | 'notes' | 'location' | 'place_id' | 'start_date' | 'start_time' | 'end_time' | 'recurrence' | 'ended_on'>
+  Pick<CalEvent, 'title' | 'notes' | 'location' | 'place_id' | 'start_date' | 'end_date' | 'start_time' | 'end_time' | 'recurrence' | 'ended_on'>
 >;
 
 /** One occurrence of a repeating event, cancelled or changed (see migration 0009). */
@@ -41,6 +46,8 @@ export type EventException = {
   original_date: string;
   cancelled: boolean;
   date: string | null;
+  /** Last day of the changed occurrence; null = the same as `date`. */
+  end_date?: string | null;
   start_time: string | null;
   end_time: string | null;
   title: string | null;
@@ -54,7 +61,10 @@ export type EventException = {
 /** The fields of one occurrence as the person sees and edits it. */
 export type OccurrenceFields = {
   title: string;
+  /** The day it starts. */
   date: string;
+  /** The day it ends (the same as `date` for a one-day event). */
+  end_date: string;
   start_time: string | null;
   end_time: string | null;
   location: string | null;
@@ -86,6 +96,36 @@ export function isScheduledOn(e: CalEvent, day: string): boolean {
   return occurrenceOnOrBefore(e.recurrence, e.start_date, day) === day;
 }
 
+/** `day` moved by `n` days. */
+export function shiftDay(day: string, n: number): string {
+  return toDayString(addDays(fromDayString(day), n));
+}
+
+/** Whole days from `a` to `b` (0 = the same day), unaffected by daylight-saving changes. */
+export function daysBetween(a: string, b: string): number {
+  const utc = (s: string) => {
+    const [y, m, d] = s.split('-').map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.round((utc(b) - utc(a)) / 86_400_000);
+}
+
+/** How many days after its first day an event (each occurrence of it) ends; 0 = a one-day event. */
+export function spanOf(e: Pick<CalEvent, 'start_date' | 'end_date'>): number {
+  return e.end_date && e.end_date > e.start_date ? daysBetween(e.start_date, e.end_date) : 0;
+}
+
+/**
+ * The longest a repeating event may last (days after its first day) without running into the
+ * next time it repeats: daily 0 (one day), weekly 6, every 2 weeks 13, monthly 27.
+ */
+export function maxSpan(recurrence: EventRecurrence | null): number {
+  if (!recurrence) return Infinity;
+  if (recurrence.kind === 'daily') return 0;
+  if (recurrence.kind === 'weekly') return 7 * recurrence.every - 1;
+  return 27;
+}
+
 function eachDay(from: string, to: string, fn: (day: string) => void) {
   for (let d = fromDayString(from); toDayString(d) <= to; d = addDays(d, 1)) fn(toDayString(d));
 }
@@ -99,7 +139,10 @@ function compareOccurrences(a: Occurrence, b: Occurrence): number {
   return a.title.localeCompare(b.title);
 }
 
-/** Every occurrence whose (possibly moved) day is within [from, to], sorted by day and time. */
+/**
+ * Every occurrence on any day within [from, to] (a trip that started before `from` and is
+ * still going counts), sorted by the day it starts, then time.
+ */
 export function occurrencesBetween(
   events: CalEvent[],
   exceptions: EventException[],
@@ -114,6 +157,7 @@ export function occurrencesBetween(
   const out: Occurrence[] = [];
   for (const e of events) {
     const own = byEvent.get(e.id);
+    const span = spanOf(e);
     const base = (originalDate: string): Occurrence => ({
       key: `${e.id}:${originalDate}`,
       event: e,
@@ -122,30 +166,35 @@ export function occurrencesBetween(
       changed: false,
       title: e.title,
       date: originalDate,
+      end_date: span ? shiftDay(originalDate, span) : originalDate,
       start_time: hhmm(e.start_time),
       end_time: hhmm(e.end_time),
       location: e.location,
       place_id: e.place_id ?? null,
       notes: e.notes,
     });
-    // The series' own days, skipping any that have an exception.
-    const first = e.start_date > from ? e.start_date : from;
+    // The series' own days, skipping any that have an exception. Look back far enough to
+    // catch one that started earlier and is still going on `from`.
+    const reach = shiftDay(from, -span);
+    const first = e.start_date > reach ? e.start_date : reach;
     if (e.recurrence) {
       eachDay(first, to, (day) => {
         if (!own?.has(day) && isScheduledOn(e, day)) out.push(base(day));
       });
-    } else if (e.start_date >= from && e.start_date <= to && !own?.has(e.start_date)) {
+    } else if (e.start_date >= reach && e.start_date <= to && !own?.has(e.start_date)) {
       out.push(base(e.start_date));
     }
     // Changed occurrences land on their new day, wherever they were originally.
     for (const x of own?.values() ?? []) {
-      if (x.cancelled || !x.date || x.date < from || x.date > to) continue;
+      const xEnd = x.date && x.end_date && x.end_date > x.date ? x.end_date : x.date;
+      if (x.cancelled || !x.date || !xEnd || xEnd < from || x.date > to) continue;
       if (!isScheduledOn(e, x.original_date)) continue; // orphaned (series edited or ended)
       out.push({
         ...base(x.original_date),
         changed: true,
         title: x.title ?? e.title,
         date: x.date,
+        end_date: xEnd,
         start_time: hhmm(x.start_time),
         end_time: hhmm(x.end_time),
         location: x.location,
@@ -186,12 +235,77 @@ export function oneOffOnly(events: CalEvent[]): CalEvent[] {
   return events.filter((e) => !e.recurrence);
 }
 
-/** Occurrences grouped by day. */
-export function byDay(occurrences: Occurrence[]): Map<string, Occurrence[]> {
+/** Every day an occurrence is on, first to last. */
+export function daysOf(o: Pick<Occurrence, 'date' | 'end_date'>): string[] {
+  const out: string[] = [];
+  eachDay(o.date, o.end_date > o.date ? o.end_date : o.date, (d) => out.push(d));
+  return out;
+}
+
+/**
+ * When an occurrence starts on `day`, for sorting a day's list: '' (top, with all-day ones)
+ * when it's all day or carried on from an earlier day.
+ */
+function startOnDay(o: Occurrence, day: string): string {
+  return o.start_time && day === o.date ? hhmm(o.start_time)! : '';
+}
+
+/**
+ * Occurrences grouped by day: one that lasts several days is listed on each of them (kept
+ * within [from, to] when given). Each day: all-day and carried-over first, then by time.
+ */
+export function byDay(occurrences: Occurrence[], from?: string, to?: string): Map<string, Occurrence[]> {
   const map = new Map<string, Occurrence[]>();
   for (const o of occurrences) {
-    if (!map.has(o.date)) map.set(o.date, []);
-    map.get(o.date)!.push(o);
+    for (const day of daysOf(o)) {
+      if ((from && day < from) || (to && day > to)) continue;
+      if (!map.has(day)) map.set(day, []);
+      map.get(day)!.push(o);
+    }
+  }
+  for (const [day, list] of map) {
+    list.sort((a, b) => {
+      const at = startOnDay(a, day);
+      const bt = startOnDay(b, day);
+      if (at !== bt) return at < bt ? -1 : 1;
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1; // the longer-running one first
+      return a.title.localeCompare(b.title);
+    });
+  }
+  return map;
+}
+
+/** Which day of a several-day occurrence `day` is: { day: 2, of: 9 }; null for a one-day one. */
+export function dayOfSpan(o: Pick<Occurrence, 'date' | 'end_date'>, day: string): { day: number; of: number } | null {
+  if (o.end_date <= o.date) return null;
+  return { day: daysBetween(o.date, day) + 1, of: daysBetween(o.date, o.end_date) + 1 };
+}
+
+/**
+ * The time to show for an occurrence on one of its days: as usual for a one-day event; for a
+ * several-day one, "All day" (all-day, or a day in the middle), the start time on the first
+ * day and "Until 6:00 AM" on the last.
+ */
+export function timeOnDay(o: Pick<Occurrence, 'date' | 'end_date' | 'start_time' | 'end_time'>, day: string): string {
+  if (o.end_date <= o.date) return formatTimeRange(o.start_time, o.end_time);
+  if (!o.start_time) return 'All day';
+  if (day === o.date) return formatTime(hhmm(o.start_time)!);
+  if (day === o.end_date && o.end_time) return `Until ${formatTime(hhmm(o.end_time)!)}`;
+  return 'All day';
+}
+
+/**
+ * For the month grid: on each day inside a several-day event, whether the band joins the day
+ * before and the day after, so a trip reads as one stretch.
+ */
+export function spanBands(occurrences: Occurrence[]): Map<string, { prev: boolean; next: boolean }> {
+  const map = new Map<string, { prev: boolean; next: boolean }>();
+  for (const o of occurrences) {
+    if (o.end_date <= o.date) continue;
+    for (const day of daysOf(o)) {
+      const cur = map.get(day) ?? { prev: false, next: false };
+      map.set(day, { prev: cur.prev || day > o.date, next: cur.next || day < o.end_date });
+    }
   }
   return map;
 }
@@ -305,6 +419,9 @@ export function agendaRange(today: string, viewMonth: string, oneOffs?: CalEvent
     if (monthEnd(day) > to) to = monthEnd(day);
   };
   stretch(viewMonth);
-  for (const e of oneOffs ?? []) stretch(e.start_date);
+  for (const e of oneOffs ?? []) {
+    stretch(e.start_date);
+    if (e.end_date) stretch(e.end_date);
+  }
   return { from, to };
 }

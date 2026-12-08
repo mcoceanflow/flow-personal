@@ -6,7 +6,13 @@ import {
   agendaRange,
   agendaDays,
   byDay,
+  dayOfSpan,
+  daysBetween,
+  maxSpan,
   occurrenceOf,
+  spanBands,
+  spanOf,
+  timeOnDay,
   oneOffOnly,
   dayAtOffset,
   formatTimeRange,
@@ -225,5 +231,120 @@ describe('calendar layout', () => {
     assert.equal(formatTimeRange('18:00:00', '19:30:00'), '6:00 – 7:30 PM');
     assert.equal(formatTimeRange('11:00', '13:00'), '11:00 AM – 1:00 PM');
     assert.equal(formatTimeRange('00:15', null), '12:15 AM');
+  });
+});
+
+describe('events lasting several days', () => {
+  const trip = ev('Mexico', { start_date: '2026-12-07', end_date: '2026-12-15' });
+
+  it('is one occurrence, from its first to its last day', () => {
+    const list = occurrencesBetween([trip], [], '2026-12-01', '2026-12-31');
+    assert.equal(list.length, 1);
+    assert.equal(list[0].date, '2026-12-07');
+    assert.equal(list[0].end_date, '2026-12-15');
+  });
+
+  it('counts on any day it covers, even when it started before the range', () => {
+    assert.equal(occurrencesBetween([trip], [], '2026-12-10', '2026-12-10').length, 1);
+    assert.equal(occurrencesBetween([trip], [], '2026-12-15', '2026-12-20').length, 1);
+    assert.equal(occurrencesBetween([trip], [], '2026-12-16', '2026-12-20').length, 0);
+    assert.equal(occurrencesBetween([trip], [], '2026-12-01', '2026-12-06').length, 0);
+  });
+
+  it('is listed (and busy) on every one of its days, within the range', () => {
+    const occ = occurrencesBetween([trip], [], '2026-12-10', '2026-12-31');
+    const map = byDay(occ, '2026-12-10', '2026-12-31');
+    assert.deepEqual([...map.keys()], ['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15']);
+    assert.equal(byDay(occ).size, 9);
+  });
+
+  it('a one-day event keeps end_date = its day', () => {
+    const [o] = occurrencesBetween([ev('Dentist')], [], '2026-12-03', '2026-12-03');
+    assert.equal(o.end_date, '2026-12-03');
+    assert.equal(dayOfSpan(o, '2026-12-03'), null);
+    assert.equal(timeOnDay(o, '2026-12-03'), 'All day');
+  });
+
+  it('says which day of the trip it is', () => {
+    const [o] = occurrencesBetween([trip], [], '2026-12-01', '2026-12-31');
+    assert.deepEqual(dayOfSpan(o, '2026-12-07'), { day: 1, of: 9 });
+    assert.deepEqual(dayOfSpan(o, '2026-12-15'), { day: 9, of: 9 });
+  });
+
+  it('a timed one shows its start on the first day, "Until" on the last, all day between', () => {
+    const flight = ev('Red-eye', {
+      start_date: '2026-12-07',
+      end_date: '2026-12-09',
+      start_time: '22:00:00',
+      end_time: '06:30:00',
+    });
+    const [o] = occurrencesBetween([flight], [], '2026-12-01', '2026-12-31');
+    assert.equal(timeOnDay(o, '2026-12-07'), '10:00 PM');
+    assert.equal(timeOnDay(o, '2026-12-08'), 'All day');
+    assert.equal(timeOnDay(o, '2026-12-09'), 'Until 6:30 AM');
+  });
+
+  it('sorts carried-over days with the all-day ones, above timed events', () => {
+    const flight = ev('Red-eye', { start_date: '2026-12-07', end_date: '2026-12-08', start_time: '22:00', end_time: '06:00' });
+    const lunch = ev('Lunch', { start_date: '2026-12-08', start_time: '12:00' });
+    const early = ev('Gym', { start_date: '2026-12-07', start_time: '07:00' });
+    const map = byDay(occurrencesBetween([lunch, flight, early], [], '2026-12-07', '2026-12-08'));
+    assert.deepEqual(map.get('2026-12-07')!.map((o) => o.title), ['Gym', 'Red-eye']);
+    assert.deepEqual(map.get('2026-12-08')!.map((o) => o.title), ['Red-eye', 'Lunch']);
+  });
+
+  it('a repeating one keeps its length each time, and one still going on `from` counts', () => {
+    const weekend = ev('Cabin', {
+      start_date: '2026-12-04',
+      end_date: '2026-12-06',
+      recurrence: { kind: 'weekly', every: 2 },
+    });
+    const list = occurrencesBetween([weekend], [], '2026-12-19', '2027-01-03');
+    assert.deepEqual(
+      list.map((o) => [o.date, o.end_date]),
+      [
+        ['2026-12-18', '2026-12-20'],
+        ['2027-01-01', '2027-01-03'],
+      ],
+    );
+  });
+
+  it('a changed occurrence can have its own length', () => {
+    const weekend = ev('Cabin', { start_date: '2026-12-04', end_date: '2026-12-06', recurrence: { kind: 'weekly', every: 2 } });
+    const longer = ex(weekend, '2026-12-18', { date: '2026-12-18', end_date: '2026-12-22' });
+    const list = occurrencesBetween([weekend], [longer], '2026-12-21', '2026-12-21');
+    assert.deepEqual(list.map((o) => [o.date, o.end_date, o.changed]), [['2026-12-18', '2026-12-22', true]]);
+    const one = occurrenceOf(weekend, [longer], '2026-12-18');
+    assert.equal(one?.end_date, '2026-12-22');
+  });
+
+  it('joins the days of a trip into one band on the month grid', () => {
+    const short = ev('Weekend', { start_date: '2026-12-12', end_date: '2026-12-13' });
+    const bands = spanBands(occurrencesBetween([short, ev('Dentist')], [], '2026-12-01', '2026-12-31'));
+    assert.deepEqual([...bands.entries()], [
+      ['2026-12-12', { prev: false, next: true }],
+      ['2026-12-13', { prev: true, next: false }],
+    ]);
+  });
+
+  it('how long a repeating event may last', () => {
+    assert.equal(maxSpan(null), Infinity);
+    assert.equal(maxSpan({ kind: 'daily' }), 0);
+    assert.equal(maxSpan({ kind: 'weekly', every: 1 }), 6);
+    assert.equal(maxSpan({ kind: 'weekly', every: 2 }), 13);
+    assert.equal(maxSpan({ kind: 'monthly' }), 27);
+  });
+
+  it('counts days across a daylight-saving change and a new year', () => {
+    assert.equal(daysBetween('2026-11-01', '2026-11-02'), 1);
+    assert.equal(daysBetween('2026-03-07', '2026-03-09'), 2);
+    assert.equal(daysBetween('2026-12-28', '2027-01-03'), 6);
+    assert.equal(spanOf(trip), 8);
+    assert.equal(spanOf(ev('x')), 0);
+  });
+
+  it('Flow mode reaches the last day of a far-off trip', () => {
+    const far = ev('Japan', { start_date: '2027-09-28', end_date: '2027-10-06' });
+    assert.equal(agendaRange('2026-12-07', '2026-12-01', [far]).to, '2027-10-31');
   });
 });

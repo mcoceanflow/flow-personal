@@ -31,11 +31,13 @@ import {
   agendaRange,
   byDay,
   dayAtOffset,
-  formatTimeRange,
+  dayOfSpan,
   monthEnd,
   monthStart,
   occurrencesBetween,
   oneOffOnly,
+  spanBands,
+  timeOnDay,
   type Occurrence,
 } from '@/lib/events';
 import { formatDay, formatLongDay, fromDayString, today as getToday } from '@/lib/dates';
@@ -90,8 +92,10 @@ export default function CalendarScreen() {
     () => occurrencesBetween(shown, exceptions, from, to),
     [shown, exceptions, from, to],
   );
-  const days = useMemo(() => byDay(occurrences), [occurrences]);
+  // An event lasting several days (a trip) is listed, and shows busy, on each of its days.
+  const days = useMemo(() => byDay(occurrences, from, to), [occurrences, from, to]);
   const busy = useMemo(() => new Set(days.keys()), [days]);
+  const bands = useMemo(() => spanBands(occurrences), [occurrences]);
   const listed = useMemo(
     () => agendaDays(days, pinned ? [today, pinned] : [today], from, to),
     [days, pinned, today, from, to],
@@ -167,7 +171,9 @@ export default function CalendarScreen() {
   const stepMonth = (n: number) => {
     const month = addMonths(viewMonth, n);
     const end = monthEnd(month);
-    const first = occurrencesBetween(shown, exceptions, month, end)[0]?.date;
+    // (A trip that began last month counts from the 1st.)
+    const starts = occurrencesBetween(shown, exceptions, month, end)[0]?.date;
+    const first = starts && starts < month ? month : starts;
     const target = today >= month && today <= end ? today : (first ?? month);
     select(target);
   };
@@ -262,7 +268,7 @@ export default function CalendarScreen() {
         </View>
         <View style={styles.gridClip}>
           <MonthSwipe onStep={stepMonth}>
-            <MonthGrid month={viewMonth} selected={selected} today={today} busy={busy} onSelect={select} />
+            <MonthGrid month={viewMonth} selected={selected} today={today} busy={busy} bands={bands} onSelect={select} />
           </MonthSwipe>
         </View>
       </View>
@@ -321,6 +327,7 @@ export default function CalendarScreen() {
                       >
                         <EventRow
                           occ={o}
+                          day={day}
                           names={(whoByEvent.get(o.event.id) ?? []).map((p) => p.name)}
                           onPress={() => open(o)}
                         />
@@ -353,11 +360,23 @@ export default function CalendarScreen() {
   );
 }
 
-function EventRow({ occ, names, onPress }: { occ: Occurrence; names: string[]; onPress: () => void }) {
+function EventRow({
+  occ,
+  day,
+  names,
+  onPress,
+}: {
+  occ: Occurrence;
+  day: string;
+  names: string[];
+  onPress: () => void;
+}) {
   const theme = useTheme();
-  const time = formatTimeRange(occ.start_time, occ.end_time);
+  const time = timeOnDay(occ, day);
   const moved = occ.date !== occ.originalDate;
+  const span = dayOfSpan(occ, day);
   const notes: string[] = [];
+  if (span) notes.push(`Day ${span.day} of ${span.of}`);
   if (occ.location) notes.push(occ.location);
   if (moved) notes.push(`Moved from ${formatDay(occ.originalDate)}`);
   else if (occ.changed) notes.push('Changed this time');
@@ -369,7 +388,7 @@ function EventRow({ occ, names, onPress }: { occ: Occurrence; names: string[]; o
         { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.7 : 1 },
       ]}
       accessibilityRole="button"
-      accessibilityLabel={`${occ.title}, ${time}${occ.location ? `, ${occ.location}` : ''}${names.length ? `, ${withNames(names)}` : ''}`}
+      accessibilityLabel={`${occ.title}, ${time}${span ? `, day ${span.day} of ${span.of}` : ''}${occ.location ? `, ${occ.location}` : ''}${names.length ? `, ${withNames(names)}` : ''}`}
     >
       <View style={[styles.bar, { backgroundColor: theme.accent }]} />
       <Text style={[styles.time, { color: theme.textMuted }]}>{time.replace(' – ', '\n')}</Text>

@@ -59,8 +59,8 @@ places = [
          created_at=iso(-3, 9), updated_at=iso(-3, 9)),
 ]
 place_ids = {p['name']: p['id'] for p in places}
-def event(i, title, start, t=None, end=None, location=None, recurrence=None):
-    return dict(id=f'e{i}', user_id=uid, title=title, notes=None, location=location, place_id=place_ids.get(location), start_date=start,
+def event(i, title, start, t=None, end=None, location=None, recurrence=None, last=None):
+    return dict(id=f'e{i}', user_id=uid, title=title, notes=None, location=location, place_id=place_ids.get(location), start_date=start, end_date=last,
                 start_time=t, end_time=end, recurrence=recurrence, ended_on=None,
                 created_at=iso(-3, 9), updated_at=iso(-3, 9))
 weekly = {'kind': 'weekly', 'every': 1}
@@ -70,6 +70,7 @@ events = [
     event(3, 'Guitar lesson', d(-6), '17:00:00', '18:00:00', None, weekly),
     event(4, 'Wedding in Maui', d(300)),
     event(5, 'Wicked', d(-400), '19:30:00', None, 'Orpheum'),
+    event(6, 'Camping at Big Sur', d(3), last=d(5)),
 ]
 def exception(i, ev, original, **kw):
     row = dict(id=f'x{i}', user_id=uid, event_id=ev['id'], original_date=original, cancelled=False, date=None,
@@ -213,6 +214,12 @@ with sync_playwright() as p:
     check('list shows repeating and one-off events with time and location',
           has('Personal training', exact=False) and has('Gym', exact=False) and has('6:00 – 7:00 PM'.replace(' – ', '\n')))
     check('a moved week shows on its new day', has(re.compile('^Gym · Moved from')))
+    check('an event over several days is listed on each day, saying which day it is',
+          has('Day 1 of 3') and has('Day 2 of 3') and has('Day 3 of 3'))
+    if day(4).count():
+        check('each day of it shows busy on the month, joined by a band',
+              'busy all day' in (day(4).get_attribute('aria-label') or '')
+              and page.get_by_test_id(f'band-{d(4)}').count() == 1 and page.get_by_test_id(f'band-{d(2)}').count() == 0)
     if day(9).count():
         day(9).click(); page.wait_for_timeout(1200)
         check('tapping a day selects it and scrolls the list to it',
@@ -298,6 +305,23 @@ with sync_playwright() as p:
     check('a place picked from Apple Maps is saved with where it is',
           any(m == 'POST' and '/places' in u and '37.8076' in (b or '') and 'I-fox' in (b or '')
               and '1807 Telegraph' in (b or '') for m, u, b in writes), str(writes))
+    # An event over several days
+    page.get_by_label('Add event').click(); page.wait_for_timeout(900)
+    writes.clear()
+    page.get_by_placeholder('Title').fill('Mexico')
+    page.get_by_label('All day', exact=True).click(); page.wait_for_timeout(200)
+    page.get_by_label('End date', exact=True).fill(d(8)); page.wait_for_timeout(300)
+    check('picking a later end date makes it a several-day event', has(re.compile(r'^9 days\. Shows on every day')))
+    page.get_by_text('Every day', exact=True).click(); page.wait_for_timeout(300)
+    check('a several-day event can’t repeat so often it runs into the next one',
+          has(re.compile('can’t repeat every day')) and page.get_by_label('Add', exact=True).get_attribute('aria-disabled') == 'true')
+    page.get_by_text('Never', exact=True).click(); page.wait_for_timeout(300)
+    snap('9h-several-days')
+    page.get_by_label('Add', exact=True).click(); page.wait_for_timeout(1200)
+    check('it is saved with its last day',
+          any(m == 'POST' and '/events' in u and 'Mexico' in (b or '') and f'"end_date":"{d(8)}"' in (b or '')
+              and '"start_time":null' in (b or '') for m, u, b in writes), str(writes))
+    check('the trip shows on its days in the list', has('Day 1 of 9') and has('Day 9 of 9'))
     # People at events
     check('the list shows who was at an event', has('with Sam Lee & Alex Kim'))
     page.get_by_text('Hamilton').first.click(); page.wait_for_timeout(900)

@@ -14,14 +14,17 @@ type Props = {
   today: string;
   /** Days with at least one event (they get a dot). */
   busy: Set<string>;
+  /** Days inside an event lasting several days, and whether the band joins the day before/after. */
+  bands?: Map<string, { prev: boolean; next: boolean }>;
   onSelect: (day: string) => void;
 };
 
 /**
  * Month at a glance: a dot under every day with something on, a ring on the selected day
- * (it follows the list below as you scroll), and today's number in the accent color.
+ * (it follows the list below as you scroll), and today's number in the accent color. Days of
+ * an event lasting several days (a trip) are joined by a band through their dots.
  */
-function MonthGridBase({ month, selected, today, busy, onSelect }: Props) {
+function MonthGridBase({ month, selected, today, busy, bands, onSelect }: Props) {
   const theme = useTheme();
   const shownMonth = fromDayString(month).getMonth();
   const weeks = monthGrid(month);
@@ -43,6 +46,7 @@ function MonthGridBase({ month, selected, today, busy, onSelect }: Props) {
             const isSelected = day === selected;
             const isToday = day === today;
             const hasEvents = busy.has(day);
+            const band = bands?.get(day);
             const label = date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
             return (
               <Pressable
@@ -50,7 +54,7 @@ function MonthGridBase({ month, selected, today, busy, onSelect }: Props) {
                 onPress={() => onSelect(day)}
                 style={styles.cell}
                 accessibilityRole="button"
-                accessibilityLabel={`${label}${hasEvents ? ', has events' : ''}`}
+                accessibilityLabel={`${label}${band ? ', busy all day' : hasEvents ? ', has events' : ''}`}
                 aria-selected={isSelected}
                 testID={`day-${day}`}
               >
@@ -73,12 +77,28 @@ function MonthGridBase({ month, selected, today, busy, onSelect }: Props) {
                     {date.getDate()}
                   </Text>
                 </View>
-                <View
-                  style={[
-                    styles.dot,
-                    { backgroundColor: hasEvents ? theme.accent : 'transparent', opacity: inMonth ? 1 : 0.35 },
-                  ]}
-                />
+                <View style={styles.dotRow}>
+                  {band ? (
+                    <View
+                      testID={`band-${day}`}
+                      style={[
+                        styles.band,
+                        {
+                          backgroundColor: theme.accent,
+                          opacity: inMonth ? 0.45 : 0.2,
+                          left: band.prev ? 0 : '50%',
+                          right: band.next ? 0 : '50%',
+                        },
+                      ]}
+                    />
+                  ) : null}
+                  <View
+                    style={[
+                      styles.dot,
+                      { backgroundColor: hasEvents ? theme.accent : 'transparent', opacity: inMonth ? 1 : 0.35 },
+                    ]}
+                  />
+                </View>
               </Pressable>
             );
           })}
@@ -104,5 +124,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   num: { fontSize: 16 },
-  dot: { width: 5, height: 5, borderRadius: 2.5, marginTop: 1 },
+  dotRow: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', height: 5, marginTop: 1 },
+  band: { position: 'absolute', top: 1, height: 3 },
+  dot: { width: 5, height: 5, borderRadius: 2.5 },
 });

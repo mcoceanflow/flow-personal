@@ -179,6 +179,7 @@ export function EventsProvider({ children }: PropsWithChildren) {
         notes: null,
         location: null,
         place_id: null,
+        end_date: null,
         start_time: null,
         end_time: null,
         recurrence: null,
@@ -236,6 +237,7 @@ export function EventsProvider({ children }: PropsWithChildren) {
         original_date: occ.originalDate,
         cancelled: false,
         date: null,
+        end_date: null,
         start_time: null,
         end_time: null,
         title: null,
@@ -258,7 +260,9 @@ export function EventsProvider({ children }: PropsWithChildren) {
   );
 
   const changeOccurrence = useCallback(
-    (occ: Occurrence, f: OccurrenceFields) => upsertException(occ, { ...f }),
+    // A one-day occurrence keeps end_date empty, like events made before several-day ones.
+    (occ: Occurrence, f: OccurrenceFields) =>
+      upsertException(occ, { ...f, end_date: f.end_date > f.date ? f.end_date : null }),
     [upsertException],
   );
 

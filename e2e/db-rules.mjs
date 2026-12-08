@@ -293,6 +293,48 @@ await check('cleans up places (deleting a place keeps its events)', async () => 
 });
 
 
+// Events lasting several days (migration 0012)
+await check('saves a trip over several days, a red-eye ending the next morning, and a longer changed week', async () => {
+  const later = (n) => new Date(Date.parse(today) + n * 86_400_000).toISOString().slice(0, 10);
+  const made = [];
+  try {
+    made.push(must(await supabase.from('events').insert({ title: '__check trip', start_date: today, end_date: later(8) }).select().single()));
+    made.push(
+      must(
+        await supabase
+          .from('events')
+          .insert({ title: '__check red-eye', start_date: today, end_date: later(1), start_time: '22:00', end_time: '06:00' })
+          .select()
+          .single(),
+      ),
+    );
+    const cabin = must(
+      await supabase
+        .from('events')
+        .insert({ title: '__check cabin', start_date: today, end_date: later(2), recurrence: { kind: 'weekly', every: 2 } })
+        .select()
+        .single(),
+    );
+    made.push(cabin);
+    must(
+      await supabase
+        .from('event_exceptions')
+        .insert({ event_id: cabin.id, original_date: later(14), date: later(14), end_date: later(18), title: '__check cabin' }),
+    );
+  } finally {
+    for (const e of made) must(await supabase.from('events').delete().eq('id', e.id));
+  }
+});
+
+await check('rejects a trip that ends before it starts', async () => {
+  const yesterday = new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10);
+  await mustRefuse(
+    () => supabase.from('events').insert({ title: '__check bad', start_date: today, end_date: yesterday }).select(),
+    (rows) => supabase.from('events').delete().in('id', rows.map((r) => r.id)),
+  );
+});
+
+
 // Signed out: nobody without an account sees or adds anything.
 const visitor = createClient(env('EXPO_PUBLIC_SUPABASE_URL'), env('EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY'), {
   auth: { persistSession: false },
