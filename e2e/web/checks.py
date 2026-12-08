@@ -312,10 +312,14 @@ with sync_playwright() as p:
     page.get_by_label('Add event').click(); page.wait_for_timeout(900)
     writes.clear()
     page.get_by_placeholder('Title').fill('Mexico')
+    check('a one-day event outside any trip gets no trip note', page.get_by_test_id('during-trip').count() == 0)
     page.get_by_text('+ Add end date').click(); page.wait_for_timeout(300)
     check('Add end date adds an end date (next day) without a time',
           page.get_by_label('End date', exact=True).input_value() == d(1) and page.get_by_label('Start time').count() == 0)
     page.get_by_label('End date', exact=True).fill(d(8)); page.wait_for_timeout(300)
+    trip_note = page.get_by_test_id('during-trip')
+    check('an event that runs into a trip says so', trip_note.count() == 1
+          and trip_note.inner_text().startswith('During Camping at Big Sur, '), trip_note.inner_text() if trip_note.count() else '')
     check('picking a later end date makes it a several-day event', has(re.compile(r'^9 days\. Shows on every day')))
     page.get_by_text('Every day', exact=True).click(); page.wait_for_timeout(300)
     check('a several-day event can’t repeat so often it runs into the next one',

@@ -9,7 +9,16 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { PlacePicker } from '@/components/PlacePicker';
 import { placeUsage, type PlaceChoice } from '@/lib/places';
 import { choiceKey, peopleByEvent, type PersonChoice } from '@/lib/people';
-import { addMinutes, daysBetween, maxSpan, occurrenceOf, shiftDay, type EventRecurrence } from '@/lib/events';
+import {
+  addMinutes,
+  daysBetween,
+  formatDayRange,
+  maxSpan,
+  occurrenceOf,
+  shiftDay,
+  tripsDuring,
+  type EventRecurrence,
+} from '@/lib/events';
 import { describeRecurrence, type Recurrence } from '@/lib/recurrence';
 import { today } from '@/lib/dates';
 import { radius, spacing, useTheme } from '@/theme';
@@ -66,6 +75,11 @@ export default function EventScreen() {
   // A new event is just a day; "Add end date" and "Add time" are there when it needs them.
   const [hasEnd, setHasEnd] = useState(occ ? occ.end_date > occ.date : false);
   const multiDay = hasEnd && endDate > date;
+  // A heads-up when this falls during a trip, so a dentist visit doesn't land in Mexico.
+  const during = useMemo(
+    () => tripsDuring(events, exceptions, date, multiDay ? endDate : date, event?.id),
+    [events, exceptions, date, endDate, multiDay, event?.id],
+  );
   const [allDay, setAllDay] = useState(occ ? !occ.start_time : true);
   const [start, setStart] = useState(occ?.start_time ?? nextHour());
   const [end, setEnd] = useState(occ?.end_time ?? addMinutes(occ?.start_time ?? nextHour(), 60));
@@ -396,6 +410,11 @@ export default function EventScreen() {
       {multiDay ? (
         <Text style={[styles.hint, { color: theme.textMuted, marginTop: -spacing.sm }]}>
           {span + 1} days. Shows on every day from start to end, so you can see you’re busy.
+        </Text>
+      ) : null}
+      {during.length > 0 ? (
+        <Text style={[styles.hint, { color: theme.textMuted, marginTop: -spacing.sm }]} testID="during-trip">
+          {during.map((o) => `During ${o.title}, ${formatDayRange(o.date, o.end_date)}`).join('\n')}
         </Text>
       ) : null}
 

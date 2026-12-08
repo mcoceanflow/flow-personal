@@ -7,6 +7,8 @@ import {
   agendaDays,
   byDay,
   dayOfSpan,
+  formatDayRange,
+  tripsDuring,
   daysBetween,
   maxSpan,
   occurrenceOf,
@@ -23,6 +25,7 @@ import {
   type CalEvent,
   type EventException,
 } from '../../src/lib/events';
+import { freezeAt } from './helpers';
 
 function ev(title: string, fields: Partial<CalEvent> = {}): CalEvent {
   return {
@@ -346,5 +349,32 @@ describe('events lasting several days', () => {
   it('Flow mode reaches the last day of a far-off trip', () => {
     const far = ev('Japan', { start_date: '2027-09-28', end_date: '2027-10-06' });
     assert.equal(agendaRange('2026-12-07', '2026-12-01', [far]).to, '2027-10-31');
+  });
+});
+
+describe('the "during a trip" note', () => {
+  const trip = ev('Mexico', { start_date: '2026-12-07', end_date: '2026-12-15' });
+  const dentist = ev('Dentist', { start_date: '2026-12-11', start_time: '09:00' });
+
+  it('finds a trip covering the day, but not one-day events or the event itself', () => {
+    assert.deepEqual(tripsDuring([trip, dentist], [], '2026-12-11', '2026-12-11').map((o) => o.title), ['Mexico']);
+    assert.deepEqual(tripsDuring([trip, dentist], [], '2026-12-16', '2026-12-16'), []);
+    assert.deepEqual(tripsDuring([trip], [], '2026-12-11', '2026-12-11', 'Mexico'), []);
+  });
+
+  it('a trip that overlaps another counts, and an end before the start is read as one day', () => {
+    assert.equal(tripsDuring([trip], [], '2026-12-14', '2026-12-20').length, 1);
+    assert.equal(tripsDuring([trip], [], '2026-12-15', '2026-12-01').length, 1);
+  });
+
+  it('formats the dates short, adding years only when it is not all this year', () => {
+    const restore = freezeAt('2026-12-07T10:00');
+    try {
+      assert.equal(formatDayRange('2026-12-07', '2026-12-15'), 'Dec 7 – 15');
+      assert.equal(formatDayRange('2026-11-28', '2026-12-03'), 'Nov 28 – Dec 3');
+      assert.equal(formatDayRange('2026-12-28', '2027-01-03'), 'Dec 28, 2026 – Jan 3, 2027');
+    } finally {
+      restore();
+    }
   });
 });

@@ -295,6 +295,38 @@ export function timeOnDay(o: Pick<Occurrence, 'date' | 'end_date' | 'start_time'
 }
 
 /**
+ * Events lasting several days (trips) that cover any of the days from `from` to `to`, for the
+ * "During Mexico, Dec 7 – 15" note on the event screen. Leaves out the event being edited.
+ */
+export function tripsDuring(
+  events: CalEvent[],
+  exceptions: EventException[],
+  from: string,
+  to: string,
+  editingId?: string,
+): Occurrence[] {
+  return occurrencesBetween(
+    events.filter((e) => e.id !== editingId),
+    exceptions,
+    from,
+    to < from ? from : to,
+  ).filter((o) => o.end_date > o.date);
+}
+
+/** "Dec 7 – 15", "Dec 28 – Jan 3"; with years when it isn't all this year ("Dec 28, 2026 – Jan 3, 2027"). */
+export function formatDayRange(from: string, to: string): string {
+  const a = fromDayString(from);
+  const b = fromDayString(to);
+  const md = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const thisYear = new Date().getFullYear();
+  if (a.getFullYear() !== thisYear || b.getFullYear() !== thisYear) {
+    return `${md(a)}, ${a.getFullYear()} – ${md(b)}, ${b.getFullYear()}`;
+  }
+  if (a.getMonth() === b.getMonth()) return `${md(a)} – ${b.getDate()}`;
+  return `${md(a)} – ${md(b)}`;
+}
+
+/**
  * For the month grid: on each day inside a several-day event, whether the band joins the day
  * before and the day after, so a trip reads as one stretch.
  */
