@@ -46,7 +46,11 @@ export function DateTimeField({ mode, value, onChange, label }: Props) {
           if (ok) onChange(t);
         }}
         accessibilityLabel={label}
-        style={[styles.pill, styles.text, { color: theme.text, backgroundColor: theme.background }]}
+        style={[
+          styles.pill,
+          styles.text,
+          { width: mode === 'date' ? 120 : 80, minWidth: 0, color: theme.text, backgroundColor: theme.background },
+        ]}
       />
     );
   }

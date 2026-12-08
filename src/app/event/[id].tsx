@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEvents, type NewEvent } from '@/providers/EventsProvider';
 import { DateTimeField } from '@/components/DateTimeField';
@@ -63,8 +63,10 @@ export default function EventScreen() {
   const [date, setDate] = useState(occ?.date ?? dateParam ?? today());
   // The last day, for an event that lasts several days (a trip); the same as `date` otherwise.
   const [endDate, setEndDate] = useState(occ?.end_date ?? occ?.date ?? dateParam ?? today());
-  const multiDay = endDate > date;
-  const [allDay, setAllDay] = useState(occ ? !occ.start_time : false);
+  // A new event is just a day; "Add end date" and "Add time" are there when it needs them.
+  const [hasEnd, setHasEnd] = useState(occ ? occ.end_date > occ.date : false);
+  const multiDay = hasEnd && endDate > date;
+  const [allDay, setAllDay] = useState(occ ? !occ.start_time : true);
   const [start, setStart] = useState(occ?.start_time ?? nextHour());
   const [end, setEnd] = useState(occ?.end_time ?? addMinutes(occ?.start_time ?? nextHour(), 60));
   const [repeat, setRepeat] = useState<EventRecurrence | null>(event?.recurrence ?? null);
@@ -115,7 +117,7 @@ export default function EventScreen() {
     return { fields: { ...fields, place_id }, asEvent: { ...asEvent, place_id } };
   };
   // A repeating event can't last so long that it runs into the next time it repeats.
-  const span = daysBetween(date, endDate);
+  const span = multiDay ? daysBetween(date, endDate) : 0;
   const tooLong = span > maxSpan(repeat);
   const canSave = fields.title.length > 0 && !tooLong;
 
@@ -211,6 +213,21 @@ export default function EventScreen() {
   const onStartDate = (d: string) => {
     setDate(d);
     setEndDate(shiftDay(d, span));
+  };
+  const addTime = () => {
+    const t = nextHour();
+    setStart(t);
+    setEnd(multiDay ? t : addMinutes(t, 60));
+    setAllDay(false);
+  };
+  const addEndDate = () => {
+    setEndDate(shiftDay(date, 1));
+    setHasEnd(true);
+  };
+  const removeEndDate = () => {
+    setHasEnd(false);
+    setEndDate(date);
+    if (!allDay && end < start) setEnd(addMinutes(start, 60));
   };
   const onEndDate = (d: string) => {
     const next = d < date ? date : d;
@@ -337,31 +354,44 @@ export default function EventScreen() {
       />
 
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        <View style={[styles.row, rowBorder]}>
-          <Text style={[styles.rowLabel, { color: theme.text }]}>All day</Text>
-          <Switch
-            value={allDay}
-            onValueChange={setAllDay}
-            trackColor={{ true: theme.accent }}
-            accessibilityLabel="All day"
-          />
-        </View>
-        <View style={[styles.row, rowBorder]}>
-          <Text style={[styles.rowLabel, { color: theme.text }]}>Starts</Text>
+        <View style={[styles.row, hasEnd || !allDay ? rowBorder : null]}>
+          <Text style={[styles.rowLabel, { color: theme.text }]}>{hasEnd ? 'Starts' : 'Date'}</Text>
           <View style={styles.pickers}>
             <DateTimeField mode="date" value={date} onChange={onStartDate} label="Date" />
-            {!allDay && <DateTimeField mode="time" value={start} onChange={onStart} label="Start time" />}
+            {!allDay && hasEnd && <DateTimeField mode="time" value={start} onChange={onStart} label="Start time" />}
           </View>
         </View>
-        <View style={styles.row}>
-          <Text style={[styles.rowLabel, { color: theme.text }]}>Ends</Text>
-          <View style={styles.pickers}>
-            <DateTimeField key={`end-${date}`} mode="date" value={endDate} onChange={onEndDate} label="End date" />
-            {!allDay && (
-              <DateTimeField key={`end-${start}-${endDate}`} mode="time" value={end} onChange={onEnd} label="End time" />
-            )}
+        {hasEnd ? (
+          <View style={styles.row}>
+            <Text style={[styles.rowLabel, { color: theme.text }]}>Ends</Text>
+            <View style={styles.pickers}>
+              <DateTimeField key={`end-${date}`} mode="date" value={endDate} onChange={onEndDate} label="End date" />
+              {!allDay && (
+                <DateTimeField key={`end-${start}-${endDate}`} mode="time" value={end} onChange={onEnd} label="End time" />
+              )}
+            </View>
           </View>
-        </View>
+        ) : null}
+        {!allDay && !hasEnd ? (
+          <>
+            <View style={[styles.row, rowBorder]}>
+              <Text style={[styles.rowLabel, { color: theme.text }]}>Starts</Text>
+              <DateTimeField mode="time" value={start} onChange={onStart} label="Start time" />
+            </View>
+            <View style={styles.row}>
+              <Text style={[styles.rowLabel, { color: theme.text }]}>Ends</Text>
+              <DateTimeField key={`end-${start}`} mode="time" value={end} onChange={onEnd} label="End time" />
+            </View>
+          </>
+        ) : null}
+      </View>
+      <View style={styles.adders}>
+        <Pressable onPress={allDay ? addTime : () => setAllDay(true)} hitSlop={8} accessibilityRole="button">
+          <Text style={{ color: theme.accent, fontSize: 15 }}>{allDay ? '+ Add time' : 'Remove time'}</Text>
+        </Pressable>
+        <Pressable onPress={hasEnd ? removeEndDate : addEndDate} hitSlop={8} accessibilityRole="button">
+          <Text style={{ color: theme.accent, fontSize: 15 }}>{hasEnd ? 'Remove end date' : '+ Add end date'}</Text>
+        </Pressable>
       </View>
       {multiDay ? (
         <Text style={[styles.hint, { color: theme.textMuted, marginTop: -spacing.sm }]}>
@@ -435,6 +465,12 @@ const styles = StyleSheet.create({
   },
   rowLabel: { fontSize: 16 },
   pickers: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  adders: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: -spacing.sm,
+    paddingHorizontal: spacing.xs,
+  },
   peopleRow: {
     flexDirection: 'row',
     alignItems: 'center',

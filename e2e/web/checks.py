@@ -270,7 +270,10 @@ with sync_playwright() as p:
     page.get_by_label('Add event').click(); page.wait_for_timeout(900)
     check('+ opens a new event with title, place, all day and repeat',
           page.get_by_placeholder('Title').count() == 1 and page.get_by_label('Add a place').count() == 1
-          and has('All day') and has('Every 2 weeks') and not has('Days a week'))
+          and has('+ Add time') and has('+ Add end date') and has('Every 2 weeks') and not has('Days a week'))
+    check('a new event is just a date until you add a time or an end date',
+          page.get_by_label('Date', exact=True).count() == 1 and page.get_by_label('Start time').count() == 0
+          and page.get_by_label('End date').count() == 0)
     snap('9-new-event')
     writes.clear()
     page.get_by_placeholder('Title').fill('Dinner with Sam')
@@ -309,7 +312,9 @@ with sync_playwright() as p:
     page.get_by_label('Add event').click(); page.wait_for_timeout(900)
     writes.clear()
     page.get_by_placeholder('Title').fill('Mexico')
-    page.get_by_label('All day', exact=True).click(); page.wait_for_timeout(200)
+    page.get_by_text('+ Add end date').click(); page.wait_for_timeout(300)
+    check('Add end date adds an end date (next day) without a time',
+          page.get_by_label('End date', exact=True).input_value() == d(1) and page.get_by_label('Start time').count() == 0)
     page.get_by_label('End date', exact=True).fill(d(8)); page.wait_for_timeout(300)
     check('picking a later end date makes it a several-day event', has(re.compile(r'^9 days\. Shows on every day')))
     page.get_by_text('Every day', exact=True).click(); page.wait_for_timeout(300)
@@ -317,6 +322,11 @@ with sync_playwright() as p:
           has(re.compile('can’t repeat every day')) and page.get_by_label('Add', exact=True).get_attribute('aria-disabled') == 'true')
     page.get_by_text('Never', exact=True).click(); page.wait_for_timeout(300)
     snap('9h-several-days')
+    page.get_by_text('+ Add time').click(); page.wait_for_timeout(300)
+    check('Add time adds start and end times to both days', page.get_by_label('Start time').count() == 1
+          and page.get_by_label('End time').count() == 1 and has('Remove time'))
+    snap('9i-several-days-timed')
+    page.get_by_text('Remove time').click(); page.wait_for_timeout(300)
     page.get_by_label('Add', exact=True).click(); page.wait_for_timeout(1200)
     check('it is saved with its last day',
           any(m == 'POST' and '/events' in u and 'Mexico' in (b or '') and f'"end_date":"{d(8)}"' in (b or '')
