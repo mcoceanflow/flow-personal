@@ -20,6 +20,7 @@ import { TaskRow } from '@/components/TaskRow';
 import { SwipeToDelete } from '@/components/SwipeToDelete';
 import { QuickAdd } from '@/components/QuickAdd';
 import { Subtasks } from '@/components/Subtasks';
+import { DayOutlook } from '@/components/DayOutlook';
 import {
   ReorderHandle,
   ReorderProvider,
@@ -116,6 +117,8 @@ function DayScreen() {
   const { dayRolloverHour } = useSettings().settings;
   const [offset, setOffset] = useState(0); // days from today
   const [flow, setFlow] = useState(false);
+  // Day outlook (hold the date): the day's events above the to-dos. Tap the date to hide it.
+  const [outlook, setOutlook] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   // Coming over from the Calendar: show the day picked there (once per pick, so the arrows
@@ -202,8 +205,17 @@ function DayScreen() {
 
   const toggleFlow = () => {
     tap();
+    // With the outlook showing, a tap just hides it (like leaving a mode).
+    if (outlook) {
+      setOutlook(false);
+      return;
+    }
     setFlow((f) => !f);
     setOffset(0);
+  };
+  const showOutlook = () => {
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setOutlook(true);
   };
   const step = (n: number) => {
     tap();
@@ -236,9 +248,17 @@ function DayScreen() {
           <View style={styles.titleRow}>
             <Pressable
               onPress={toggleFlow}
+              onLongPress={showOutlook}
+              delayLongPress={400}
               style={styles.titleWrap}
               accessibilityRole="button"
-              accessibilityLabel={flow ? 'Flow mode. Tap to show everything' : `${title}. Tap for Flow mode`}
+              accessibilityLabel={
+                outlook
+                  ? `${flow ? 'Flow mode' : title}, with events. Tap to hide events`
+                  : flow
+                    ? 'Flow mode. Tap to show everything, hold to see events'
+                    : `${title}. Tap for Flow mode, hold to see events`
+              }
             >
               <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
                 {flow ? 'Flow' : title}
@@ -294,6 +314,7 @@ function DayScreen() {
             keyExtractor={(t) => t.id}
             stickySectionHeadersEnabled={false}
             contentContainerStyle={styles.listContent}
+            ListHeaderComponent={outlook ? <DayOutlook day={day} /> : undefined}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
             renderSectionHeader={({ section }) =>
               section.title ? (

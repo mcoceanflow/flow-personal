@@ -183,6 +183,28 @@ with sync_playwright() as p:
     snap('3-flow')
     page.get_by_label(re.compile('Tap to show everything')).click(); page.wait_for_timeout(400)
 
+    # Day outlook: hold the date to see the day's events above the to-dos, tap the date to hide them
+    outlook = lambda: page.get_by_test_id('day-outlook')
+    check('no events on the Tasks tab until asked', outlook().count() == 0)
+    box = page.get_by_label(re.compile('hold to see events')).bounding_box()
+    page.mouse.move(box['x'] + 20, box['y'] + 15); page.mouse.down(); page.wait_for_timeout(900); page.mouse.up()
+    page.wait_for_timeout(500)
+    check("holding the date shows today's events", outlook().count() == 1
+          and outlook().get_by_text('Personal training').count() == 1
+          and outlook().get_by_text('6:00 – 7:00 PM').count() == 1)
+    check('holding the date does not switch to Flow mode', not has('Just what’s left today') and has('Grocery run'))
+    snap('3b-outlook')
+    for _ in range(4):
+        page.get_by_label('Next day').click(); page.wait_for_timeout(250)
+    check('the outlook follows the day shown (trip day 2 of 3)', outlook().count() == 1
+          and outlook().get_by_text('Camping at Big Sur').count() == 1 and outlook().get_by_text('Day 2 of 3').count() == 1)
+    page.get_by_label('Previous day').click(); page.wait_for_timeout(250)
+    page.get_by_label('Previous day').click(); page.wait_for_timeout(250)
+    check('a day without events says so', outlook().get_by_text('No events this day').count() == 1)
+    page.get_by_label('Back to today').click(); page.wait_for_timeout(400)
+    page.get_by_label(re.compile('Tap to hide events')).click(); page.wait_for_timeout(400)
+    check('tapping the date hides the events, without Flow mode', outlook().count() == 0 and not has('Just what’s left today'))
+
     # Drag to reorder: press, hold, move; saves a position and does not open the task
     writes.clear()
     box = page.get_by_text('Reply to Sam').bounding_box()

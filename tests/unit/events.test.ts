@@ -7,6 +7,7 @@ import {
   agendaDays,
   byDay,
   dayOfSpan,
+  eventsOnDay,
   formatDayRange,
   tripsDuring,
   daysBetween,
@@ -376,5 +377,32 @@ describe('the "during a trip" note', () => {
     } finally {
       restore();
     }
+  });
+});
+
+describe('the day outlook on the Tasks tab', () => {
+  const trip = ev('Mexico', { start_date: '2026-12-07', end_date: '2026-12-15' });
+  const dentist = ev('Dentist', { start_date: '2026-12-11', start_time: '10:00', end_time: '11:00' });
+  const dinner = ev('Dinner', { start_date: '2026-12-11', start_time: '19:30' });
+  const training = ev('Training', { start_date: '2026-12-04', start_time: '18:00', recurrence: { kind: 'weekly', every: 1 } });
+
+  it("lists the day's events: trips first, then by time, repeating ones included", () => {
+    assert.deepEqual(
+      eventsOnDay([dinner, training, dentist, trip], [], '2026-12-11').map((o) => o.title),
+      ['Mexico', 'Dentist', 'Training', 'Dinner'],
+    );
+  });
+
+  it('shows a trip on a middle day, and nothing on a free day', () => {
+    assert.deepEqual(eventsOnDay([trip, dentist], [], '2026-12-09').map((o) => o.title), ['Mexico']);
+    assert.deepEqual(eventsOnDay([trip, dentist], [], '2026-12-20'), []);
+  });
+
+  it('leaves out a cancelled week and follows a moved one', () => {
+    const cancelled = ex(training, '2026-12-11', { cancelled: true });
+    assert.deepEqual(eventsOnDay([training], [cancelled], '2026-12-11'), []);
+    const moved = ex(training, '2026-12-18', { date: '2026-12-19' });
+    assert.deepEqual(eventsOnDay([training], [moved], '2026-12-18'), []);
+    assert.deepEqual(eventsOnDay([training], [moved], '2026-12-19').map((o) => o.title), ['Training']);
   });
 });

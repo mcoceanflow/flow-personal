@@ -313,6 +313,14 @@ export function tripsDuring(
   ).filter((o) => o.end_date > o.date);
 }
 
+/**
+ * One day's events, for the day outlook on the Tasks tab: a trip shows on each of its days,
+ * all-day and carried-over first, then by time (same order as the Calendar's list).
+ */
+export function eventsOnDay(events: CalEvent[], exceptions: EventException[], day: string): Occurrence[] {
+  return byDay(occurrencesBetween(events, exceptions, day, day), day, day).get(day) ?? [];
+}
+
 /** "Dec 7 – 15", "Dec 28 – Jan 3"; with years when it isn't all this year ("Dec 28, 2026 – Jan 3, 2027"). */
 export function formatDayRange(from: string, to: string): string {
   const a = fromDayString(from);
