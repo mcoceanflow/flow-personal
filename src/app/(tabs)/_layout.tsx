@@ -37,6 +37,21 @@ function PeopleIcon({ color }: { color: string }) {
   );
 }
 
+/** Three slider lines with knobs: the usual "settings" sign, drawn with views. */
+function SettingsIcon({ color }: { color: string }) {
+  const theme = useTheme();
+  return (
+    <View style={icon.sliders}>
+      {[6, 14, 9].map((knob, i) => (
+        <View key={i} style={icon.sliderRow}>
+          <View style={[icon.sliderLine, { backgroundColor: color }]} />
+          <View style={[icon.knob, { left: knob, borderColor: color, backgroundColor: theme.background }]} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export default function TabsLayout() {
   const theme = useTheme();
   return (
@@ -60,6 +75,10 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="people"
         options={{ title: 'People', tabBarIcon: ({ color }) => <PeopleIcon color={color as string} /> }}
+      />
+      <Tabs.Screen
+        name="settings"
+        options={{ title: 'Settings', tabBarIcon: ({ color }) => <SettingsIcon color={color as string} /> }}
       />
     </Tabs>
   );
@@ -96,4 +115,8 @@ const icon = StyleSheet.create({
     borderTopLeftRadius: 9,
     borderTopRightRadius: 9,
   },
+  sliders: { width: 22, height: 22, justifyContent: 'space-around', paddingVertical: 1 },
+  sliderRow: { height: 6, justifyContent: 'center' },
+  sliderLine: { height: 2, borderRadius: 1 },
+  knob: { position: 'absolute', top: 0, width: 6, height: 6, borderRadius: 3, borderWidth: 2 },
 });

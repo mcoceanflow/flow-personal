@@ -40,7 +40,6 @@ function RootStack() {
         <Stack.Screen name="event/[id]" options={{ title: 'Event', presentation: 'modal' }} />
         <Stack.Screen name="place/[id]" options={{ title: 'Place', presentation: 'modal' }} />
         <Stack.Screen name="person/[id]" options={{ title: 'Person', presentation: 'modal' }} />
-        <Stack.Screen name="settings" options={{ title: 'Settings', presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />

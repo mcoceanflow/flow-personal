@@ -11,7 +11,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Link, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useTasks } from '@/providers/TasksProvider';
@@ -236,13 +236,6 @@ function DayScreen() {
             ) : (
               <View />
             )}
-            {!flow && (
-              <Link href="/settings" asChild>
-                <Pressable hitSlop={12} accessibilityLabel="Settings">
-                  <Text style={{ color: theme.accent, fontSize: 16 }}>Settings</Text>
-                </Pressable>
-              </Link>
-            )}
           </View>
 
           <View style={styles.titleRow}>
@@ -260,7 +253,7 @@ function DayScreen() {
                     : `${title}. Tap for Flow mode, hold to see events`
               }
             >
-              <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
+              <Text style={[styles.title, { color: flow ? theme.accent : theme.text }]} numberOfLines={1}>
                 {flow ? 'Flow' : title}
               </Text>
               <Text style={[styles.subtitle, { color: theme.textMuted }]} numberOfLines={1}>

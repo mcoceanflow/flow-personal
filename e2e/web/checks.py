@@ -179,6 +179,8 @@ with sync_playwright() as p:
     # Flow mode
     page.get_by_label(re.compile('Tap for Flow mode')).click(); page.wait_for_timeout(400)
     check('tapping the date switches to Flow mode', has('Flow') and has('Just what’s left today'))
+    flow_color = page.get_by_text('Flow', exact=True).first.evaluate('e => getComputedStyle(e).color')
+    check('the Flow title turns the accent color', flow_color in ('rgb(47, 125, 109)', 'rgb(91, 181, 162)'), flow_color)
     check('Flow mode hides Done and Someday', not has('Morning walk') and not has('Plan weekend trip'))
     snap('3-flow')
     page.get_by_label(re.compile('Tap to show everything')).click(); page.wait_for_timeout(400)
@@ -566,8 +568,9 @@ with sync_playwright() as p:
     snap('11-swiped')
     page.get_by_role('tab', name=re.compile('Tasks')).click(); page.wait_for_timeout(600)
 
-    # Settings
-    page.get_by_label('Settings').click(); page.wait_for_timeout(800)
+    # Settings (its own tab; no longer on the Tasks screen)
+    check('Tasks has no Settings button', page.get_by_role('button', name='Settings').count() == 0)
+    page.get_by_role('tab', name=re.compile('Settings')).click(); page.wait_for_timeout(800)
     check('Settings has "New day starts at"', has('New day starts at') and has('4 AM'))
     check(f'Settings shows the update version ({APP_VERSION})', has(f'Flow {APP_VERSION}'))
     snap('6-settings')
@@ -579,14 +582,14 @@ with sync_playwright() as p:
     title = lambda: early.get_by_label(re.compile('Tap for Flow mode')).first.get_attribute('aria-label') or ''
     long_day = lambda n: datetime.date.fromisoformat(d(n)).strftime('%a, %b %-d')
     before = title()
-    early.get_by_label('Settings').click(); early.wait_for_timeout(700)
+    early.get_by_role('tab', name=re.compile('Settings')).click(); early.wait_for_timeout(700)
     early.get_by_role('radio', name='4 AM').click(); early.wait_for_timeout(300)
     check('picking 4 AM explains it', early.get_by_text('Until 4 AM, Flow keeps showing the previous day', exact=False).count() > 0)
-    early.go_back(); early.wait_for_timeout(800)
+    early.get_by_role('tab', name=re.compile('Tasks')).click(); early.wait_for_timeout(800)
     check('at 3 AM with a 4 AM start, Today is still yesterday', before.startswith(long_day(0) + '.') and title().startswith(long_day(-1) + '.'), f'{before} -> {title()}')
     early.reload(); early.wait_for_timeout(2500)
     check('the start-of-day choice is kept after restarting', title().startswith(long_day(-1) + '.'), title())
-    early.get_by_label('Settings').click(); early.wait_for_timeout(700)
+    early.get_by_role('tab', name=re.compile('Settings')).click(); early.wait_for_timeout(700)
     early.get_by_role('radio', name='Midnight').click(); early.wait_for_timeout(300)
     early.close()
 
