@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { TasksProvider } from '@/providers/TasksProvider';
 import { EventsProvider } from '@/providers/EventsProvider';
+import { RecsProvider } from '@/providers/RecsProvider';
 import { SettingsProvider } from '@/providers/SettingsProvider';
 import { SelectedDayProvider } from '@/providers/SelectedDayProvider';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -40,6 +41,7 @@ function RootStack() {
         <Stack.Screen name="event/[id]" options={{ title: 'Event', presentation: 'modal' }} />
         <Stack.Screen name="place/[id]" options={{ title: 'Place', presentation: 'modal' }} />
         <Stack.Screen name="person/[id]" options={{ title: 'Person', presentation: 'modal' }} />
+        <Stack.Screen name="rec/[id]" options={{ title: 'Recommendation', presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />
@@ -55,7 +57,9 @@ function SessionScopedProviders({ children }: PropsWithChildren) {
   return (
     <TasksProvider key={key}>
       <EventsProvider key={key}>
-        <SelectedDayProvider>{children}</SelectedDayProvider>
+        <RecsProvider key={key}>
+          <SelectedDayProvider>{children}</SelectedDayProvider>
+        </RecsProvider>
       </EventsProvider>
     </TasksProvider>
   );

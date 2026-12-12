@@ -334,13 +334,58 @@ await check('rejects a trip that ends before it starts', async () => {
   );
 });
 
+await check('adds a recommendation, two from one person and one from another, then finishes it', async () => {
+  const rec = must(await supabase.from('recommendations').insert({ kind: 'tv', title: '__check The Bear' }).select().single());
+  const [sam, alex] = must(await supabase.from('people').insert([{ name: '__check Sam' }, { name: '__check Alex' }]).select());
+  try {
+    must(
+      await supabase.from('recommendation_mentions').insert([
+        { recommendation_id: rec.id, person_id: sam.id, recommended_on: '2026-11-02' },
+        { recommendation_id: rec.id, person_id: sam.id },
+        { recommendation_id: rec.id, person_id: alex.id },
+      ]),
+    );
+    const rows = must(await supabase.from('recommendation_mentions').select('person_id, recommended_on').eq('recommendation_id', rec.id));
+    assert(rows.length === 3, `expected 3 mentions, found ${rows.length}`);
+    assert(rows.filter((r) => r.recommended_on === today).length === 2, 'mentions without a day should default to today');
+    must(await supabase.from('recommendations').update({ finished_on: today, notes: 'Loved it' }).eq('id', rec.id));
+    await mustRefuse(
+      () => supabase.from('recommendation_mentions').insert({ recommendation_id: rec.id, person_id: sam.id, user_id: nobody }).select(),
+      (r) => supabase.from('recommendation_mentions').delete().in('id', r.map((x) => x.id)),
+    );
+    await mustRefuse(
+      () => supabase.from('recommendation_mentions').insert({ recommendation_id: nobody, person_id: sam.id }).select(),
+      (r) => supabase.from('recommendation_mentions').delete().in('id', r.map((x) => x.id)),
+    );
+    await mustRefuse(
+      () => supabase.from('recommendation_mentions').insert({ recommendation_id: rec.id, person_id: nobody }).select(),
+      (r) => supabase.from('recommendation_mentions').delete().in('id', r.map((x) => x.id)),
+    );
+  } finally {
+    // Deleting the recommendation removes its mentions; the people stay.
+    must(await supabase.from('recommendations').delete().eq('id', rec.id));
+    const left = must(await supabase.from('recommendation_mentions').select('id').eq('recommendation_id', rec.id));
+    assert(left.length === 0, 'mentions left behind after deleting the recommendation');
+    must(await supabase.from('people').delete().in('id', [sam.id, alex.id]));
+  }
+});
+
+await check('cannot change a recommendation that is not its own', async () => {
+  const r = await supabase.from('recommendations').update({ title: '__check hacked' }).eq('user_id', nobody).select();
+  assert(!r.error ? r.data.length === 0 : true, 'updated someone else\'s recommendation');
+  await mustRefuse(
+    () => supabase.from('recommendations').insert({ kind: 'tv', title: '__check theirs', user_id: nobody }).select(),
+    (rows) => supabase.from('recommendations').delete().in('id', rows.map((x) => x.id)),
+  );
+});
 
 // Signed out: nobody without an account sees or adds anything.
 const visitor = createClient(env('EXPO_PUBLIC_SUPABASE_URL'), env('EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY'), {
   auth: { persistSession: false },
 });
 await check('signed out: every table reads as empty and refuses writes', async () => {
-  const tables = ['tasks', 'task_completions', 'events', 'event_exceptions', 'people', 'event_people', 'places'];
+  const tables = ['tasks', 'task_completions', 'events', 'event_exceptions', 'people', 'event_people', 'places',
+    'recommendations', 'recommendation_mentions'];
   for (const t of tables) {
     const r = await visitor.from(t).select('*').limit(1);
     assert(r.error || r.data.length === 0, `${t}: a signed-out visitor could read rows`);

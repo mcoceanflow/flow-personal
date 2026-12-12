@@ -42,6 +42,11 @@ type EventsState = {
   /** Set who was at an event: adds new people (from contacts or typed names) as needed. */
   setEventPeople: (eventId: string, choices: PersonChoice[]) => Promise<void>;
   /**
+   * The Flow ids of the chosen people, in order, adding new ones (from contacts or typed names)
+   * first. Null if they couldn't be saved.
+   */
+  ensurePeople: (choices: PersonChoice[]) => Promise<string[] | null>;
+  /**
    * The id of the place chosen in the "Where?" picker, adding it to Flow first if it's new
    * (null for no place, or if it couldn't be saved).
    */
@@ -297,8 +302,8 @@ export function EventsProvider({ children }: PropsWithChildren) {
     [commitEvents, commitExceptions, insertEvent, refresh, run],
   );
 
-  const setEventPeople = useCallback(
-    async (eventId: string, choices: PersonChoice[]) => {
+  const ensurePeople = useCallback(
+    async (choices: PersonChoice[]) => {
       const resolved = resolveChoices(choices, peopleRef.current);
       // Add anyone new to Flow's people first.
       const fresh = resolved.filter((c) => !c.personId);
@@ -311,7 +316,7 @@ export function EventsProvider({ children }: PropsWithChildren) {
         if (err || !data) {
           setError(message(err ?? 'Could not add people'));
           refresh();
-          return;
+          return null;
         }
         created = data as Person[];
         commitPeople([...peopleRef.current, ...created]);
@@ -323,10 +328,17 @@ export function EventsProvider({ children }: PropsWithChildren) {
         commitPeople(peopleRef.current.map((p) => (byId.has(p.id) ? { ...p, contact_id: byId.get(p.id)! } : p)));
         await run(...linked.map((c) => () => supabase.from('people').update({ contact_id: c.contactId }).eq('id', c.personId!)));
       }
-      const ids = [
-        ...resolved.filter((c) => c.personId).map((c) => c.personId!),
-        ...created.map((p) => p.id),
-      ];
+      // In the order they were picked.
+      let next = 0;
+      return resolved.map((c) => c.personId ?? created[next++]?.id).filter((id): id is string => !!id);
+    },
+    [commitPeople, refresh, run],
+  );
+
+  const setEventPeople = useCallback(
+    async (eventId: string, choices: PersonChoice[]) => {
+      const ids = await ensurePeople(choices);
+      if (!ids) return;
       const current = linksRef.current.filter((l) => l.event_id === eventId).map((l) => l.person_id);
       const added = ids.filter((id) => !current.includes(id));
       const removed = current.filter((id) => !ids.includes(id));
@@ -351,7 +363,7 @@ export function EventsProvider({ children }: PropsWithChildren) {
           : []),
       );
     },
-    [commitLinks, commitPeople, refresh, run, userId],
+    [commitLinks, ensurePeople, run, userId],
   );
 
   const setPlaceMaps = useCallback(
@@ -442,6 +454,7 @@ export function EventsProvider({ children }: PropsWithChildren) {
         changeFuture,
         deleteFuture,
         setEventPeople,
+        ensurePeople,
         ensurePlace,
         setPlaceMaps,
         renamePlace,

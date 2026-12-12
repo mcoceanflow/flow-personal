@@ -90,7 +90,7 @@ with sync_playwright() as p:
     ctx.add_init_script(f"localStorage.setItem('sb-demo-auth-token', {json.dumps(json.dumps(session))})")
     def rest(r):
         u = r.request.url
-        rows = ((completions if 'task_completions' in u else places if '/places' in u else event_exceptions if 'event_exceptions' in u
+        rows = (([] if 'recommendation' in u else completions if 'task_completions' in u else places if '/places' in u else event_exceptions if 'event_exceptions' in u
                     else event_people if 'event_people' in u else people if '/people' in u
                  else events if '/events' in u else tasks) if r.request.method == 'GET' else [])
         r.fulfill(status=200, json=rows, headers={'access-control-allow-origin': '*'})

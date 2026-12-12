@@ -21,13 +21,15 @@ type Props = {
   people: Person[];
   onDone: (choices: PersonChoice[]) => void;
   onCancel: () => void;
+  /** The sheet's heading (default "Who was there?"). */
+  title?: string;
 };
 
 /**
  * "Who was there?": pick any number of people from the ones you've added to Flow before, from
  * your iPhone contacts, or by typing a name. Remounted each time it opens.
  */
-export function PeoplePicker({ visible, initial, people, onDone, onCancel }: Props) {
+export function PeoplePicker({ visible, initial, people, onDone, onCancel, title = 'Who was there?' }: Props) {
   const theme = useTheme();
   const [chosen, setChosen] = useState<PersonChoice[]>(initial);
   const [query, setQuery] = useState('');
@@ -132,7 +134,7 @@ export function PeoplePicker({ visible, initial, people, onDone, onCancel }: Pro
           <Pressable onPress={onCancel} hitSlop={12}>
             <Text style={{ color: theme.accent, fontSize: 16 }}>Cancel</Text>
           </Pressable>
-          <Text style={[styles.heading, { color: theme.text }]}>Who was there?</Text>
+          <Text style={[styles.heading, { color: theme.text }]}>{title}</Text>
           <Pressable onPress={() => onDone(chosen)} hitSlop={12} accessibilityLabel="Done">
             <Text style={{ color: theme.accent, fontSize: 16, fontWeight: '600' }}>Done</Text>
           </Pressable>

@@ -91,6 +91,17 @@ event_exceptions = [
     exception(1, events[0], d(7), date=d(8), start_time='18:00:00', end_time='19:00:00', title='Personal training', location='Gym', place_id='pl1'),
     exception(2, events[2], d(1), cancelled=True),
 ]
+def rec(i, title, kind='tv', finished=None):
+    return dict(id=f'r{i}', user_id=uid, kind=kind, title=title, notes=None, finished_on=finished,
+                created_at=iso(-30, 9), updated_at=iso(-30, 9))
+recommendations = [rec(1, 'The Bear'), rec(2, 'Severance'), rec(3, 'Dune', 'book'), rec(4, 'The Pitt', finished=d(-2))]
+def mention(i, r, person, day):
+    return dict(id=f'm{i}', recommendation_id=r, person_id=person, user_id=uid, recommended_on=day, created_at=iso(-1, 9))
+recommendation_mentions = [
+    mention(1, 'r1', 'pp1', d(-40)), mention(2, 'r1', 'pp1', d(-3)), mention(3, 'r1', 'pp2', d(-10)),
+    mention(4, 'r2', 'pp2', d(-1)), mention(5, 'r3', 'pp1', d(-60)), mention(6, 'r3', 'pp2', d(-60)),
+    mention(7, 'r4', 'pp1', d(-20)),
+]
 session = dict(access_token='x', refresh_token='y', token_type='bearer', expires_in=3600,
                expires_at=int(now.timestamp()) + 86400,
                user=dict(id=uid, email='tester@example.com', aud='authenticated', role='authenticated'))
@@ -120,7 +131,8 @@ with sync_playwright() as p:
     def rest(r):
         url = r.request.url
         if r.request.method == 'GET':
-            rows = (completions if 'task_completions' in url else places if '/places' in url
+            rows = (recommendation_mentions if 'recommendation_mentions' in url else recommendations if '/recommendations' in url
+                    else completions if 'task_completions' in url else places if '/places' in url
                     else event_exceptions if 'event_exceptions' in url
                     else event_people if 'event_people' in url else people if '/people' in url
                     else events if '/events' in url else tasks)
@@ -129,6 +141,13 @@ with sync_playwright() as p:
         if r.request.method == 'POST' and '/people' in url and 'event_people' not in url:  # insert(...).select()
             rows = json.loads(r.request.post_data or '[]')
             rows = [dict(id=f'new{i}', user_id=uid, created_at=iso(0, 9), updated_at=iso(0, 9), **row) for i, row in enumerate(rows)]
+            return r.fulfill(status=201, json=rows, headers={'access-control-allow-origin': '*'})
+        if r.request.method == 'POST' and '/recommendations' in url:  # insert(...).select().single()
+            row = rec(99, 'new'); row.update(json.loads(r.request.post_data or '{}'))
+            return r.fulfill(status=201, json=row, headers={'access-control-allow-origin': '*'})
+        if r.request.method == 'POST' and 'recommendation_mentions' in url:  # insert([...]).select()
+            rows = json.loads(r.request.post_data or '[]')
+            rows = [dict(id=f'newm{len(writes)}-{i}', user_id=uid, created_at=iso(0, 9), **row) for i, row in enumerate(rows)]
             return r.fulfill(status=201, json=rows, headers={'access-control-allow-origin': '*'})
         if r.request.method == 'POST' and '/places' in url:  # insert(...).select().single()
             new_ids['place'] += 1
@@ -576,6 +595,68 @@ with sync_playwright() as p:
     snap('6-settings')
 
     # "New day starts at": at 3 AM, a 4 AM start still shows yesterday, and the choice is kept
+    # Recommendations: most recommended first, +1 when someone recommends it again, finished
+    page.goto('http://127.0.0.1:8766/'); page.wait_for_timeout(2500)
+    page.get_by_role('tab', name=re.compile('Recs')).click(); page.wait_for_timeout(800)
+    snap('13-recs')
+    rows = page.get_by_label(re.compile(r', \d+ recs?, '))
+    labels = [rows.nth(i).get_attribute('aria-label') for i in range(rows.count())]
+    check('Recs lists what to try, most recommended first',
+          [l.split(',')[0] for l in labels] == ['The Bear', 'Dune', 'Severance'], str(labels))
+    check('each rec shows who recommended it and how often', has('TV show · Sam Lee ×2 & Alex Kim'))
+    page.get_by_role('button', name=re.compile('^Books')).click(); page.wait_for_timeout(400)
+    check('a kind chip shows only that kind', has('Dune') and not has('The Bear'))
+    page.get_by_role('button', name='All', exact=True).click(); page.wait_for_timeout(300)
+    page.get_by_role('tab', name='Finished').click(); page.wait_for_timeout(400)
+    check('Finished shows what you finished', has('The Pitt') and not has('The Bear'))
+    page.get_by_role('tab', name=re.compile('^To try')).click(); page.wait_for_timeout(400)
+    page.get_by_label('Search recommendations').fill('alex'); page.wait_for_timeout(300)
+    check('search finds recs by who recommended them', has('The Bear') and has('Dune') and has('Severance'))
+    page.get_by_label('Search recommendations').fill(''); page.wait_for_timeout(300)
+    page.get_by_text('The Bear').click(); page.wait_for_timeout(900)
+    snap('13b-rec')
+    check('a rec shows who recommended it and when', has('Recommended 3 times by 2 people') and has('Sam Lee', exact=False)
+          and page.get_by_label('Alex Kim recommended it again').count() == 1)
+    writes.clear()
+    page.get_by_label('Alex Kim recommended it again').click(); page.wait_for_timeout(800)
+    check('+ counts another recommendation from that person',
+          has('Recommended 4 times by 2 people')
+          and any(m == 'POST' and 'recommendation_mentions' in u and 'pp2' in (b or '') for m, u, b in writes), str(writes))
+    writes.clear()
+    page.get_by_label('One less from Sam Lee').click(); page.wait_for_timeout(800)
+    check('− takes one back', has('Recommended 3 times by 2 people')
+          and any(m == 'DELETE' and 'recommendation_mentions' in u and 'm2' in u for m, u, b in writes), str(writes))
+    writes.clear()
+    page.get_by_label('I finished it').click(); page.wait_for_timeout(800)
+    snap('13c-rec-finished')
+    check('finishing it says who to talk it over with', has('Talk it over with the people who recommended it:')
+          and any(m == 'PATCH' and '/recommendations' in u and 'finished_on' in (b or '') for m, u, b in writes), str(writes))
+    page.get_by_label('Done', exact=True).click(); page.wait_for_timeout(700)
+    check('a finished rec leaves the To try list', not has('The Bear'))
+    # Add a new one, with who recommended it
+    page.get_by_label('Add a recommendation').click(); page.wait_for_timeout(900)
+    page.get_by_role('radio', name='TV show').click()
+    page.get_by_label('Title').fill('the pitt'); page.wait_for_timeout(300)
+    check('adding one you already have says so', page.get_by_test_id('already-have').count() == 1)
+    page.get_by_label('Title').fill('Andor'); page.wait_for_timeout(300)
+    check('a new title has no "already have" note', page.get_by_test_id('already-have').count() == 0)
+    page.get_by_label('Who recommended it?').click(); page.wait_for_timeout(700)
+    check('the people picker asks who recommended it', has('Who recommended it?'))
+    page.get_by_role('checkbox', name='Alex Kim').click(); page.get_by_label('Done', exact=True).last.click(); page.wait_for_timeout(500)
+    writes.clear()
+    snap('13d-new-rec')
+    page.get_by_label('Add', exact=True).click(); page.wait_for_timeout(1200)
+    check('adding saves it with who recommended it',
+          any(m == 'POST' and '/recommendations' in u and 'Andor' in (b or '') for m, u, b in writes)
+          and any(m == 'POST' and 'recommendation_mentions' in u and 'pp2' in (b or '') for m, u, b in writes), str(writes))
+    check('the new rec is on the list', has('Andor'))
+    # A person's page lists what they recommended
+    page.goto('http://127.0.0.1:8766/'); page.wait_for_timeout(2500)
+    page.get_by_role('tab', name=re.compile('People')).click(); page.wait_for_timeout(700)
+    page.get_by_text('Sam Lee', exact=True).click(); page.wait_for_timeout(900)
+    snap('13e-person-recs')
+    check('the person page lists what they recommended', has('Recommended to you') and has('The Bear') and has('Dune'))
+
     early = ctx.new_page()
     early.clock.install(time=datetime.datetime.combine(datetime.date.fromisoformat(d(0)), datetime.time(3, 0), tz))
     early.goto('http://127.0.0.1:8766/'); early.wait_for_timeout(2500)
