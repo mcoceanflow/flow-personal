@@ -1,0 +1,725 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild test -project e2e/ios/FlowUITests.xcodeproj -scheme FlowUITests -destination id=7A654C94-4A1D-4F23-8C91-662448C37039 -resultBundlePath artifacts/results.xcresult -retry-tests-on-failure -test-iterations 2 CODE_SIGNING_ALLOWED=NO
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+Retrying tests on failure. Running tests repeatedly up to 2 times.
+
+Writing result bundle at path:
+	/Users/runner/work/flow-personal/flow-personal/artifacts/results.xcresult
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:7A654C94-4A1D-4F23-8C91-662448C37039, OS:26.5, name:iPhone 17 }
+{ platform:iOS Simulator, arch:x86_64, id:7A654C94-4A1D-4F23-8C91-662448C37039, OS:26.5, name:iPhone 17 }
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (1 target)
+    Target 'FlowUITests' in project 'FlowUITests' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: 68b27ccb79bc82e1cb8cc89459181323
+Build description path: /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/XCBuildData/68b27ccb79bc82e1cb8cc89459181323.xcbuilddata
+CreateBuildDirectory /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios/FlowUITests.xcodeproj
+    builtin-create-build-directory /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products
+
+CreateBuildDirectory /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios/FlowUITests.xcodeproj
+    builtin-create-build-directory /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex
+
+ClangStatCache /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios/FlowUITests.xcodeproj
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -o /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests-0b3adce22a2f895247b9625ac9dc9e07-VFS-iphonesimulator/all-product-headers.yaml
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios/FlowUITests.xcodeproj
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests-0b3adce22a2f895247b9625ac9dc9e07-VFS-iphonesimulator/all-product-headers.yaml
+
+CreateBuildDirectory /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios/FlowUITests.xcodeproj
+    builtin-create-build-directory /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator
+
+CreateBuildDirectory /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios/FlowUITests.xcodeproj
+    builtin-create-build-directory /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+CreateBuildDirectory /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/ExplicitPrecompiledModules
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios/FlowUITests.xcodeproj
+    builtin-create-build-directory /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+CreateBuildDirectory /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios/FlowUITests.xcodeproj
+    builtin-create-build-directory /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/empty-FlowUITests.plist (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/empty-FlowUITests.plist
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/ProductTypeInfoPlistAdditions.plist (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/ProductTypeInfoPlistAdditions.plist
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests_const_extract_protocols.json (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.SwiftFileList (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.SwiftConstValuesFileList (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.LinkFileList (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests-OutputFileMap.json (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests.hmap (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests.DependencyStaticMetadataFileList (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests.DependencyMetadataFileList (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-project-headers.hmap (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-own-target-headers.hmap (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-generated-files.hmap (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-all-target-headers.hmap (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-all-non-framework-target-headers.hmap (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-all-non-framework-target-headers.hmap
+
+MkDir /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    /bin/mkdir -p /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest
+
+ProcessInfoPlistFile /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest/Info.plist /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/empty-FlowUITests.plist (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    builtin-infoPlistUtility /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/empty-FlowUITests.plist -producttype com.apple.product-type.bundle.ui-testing -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/ProductTypeInfoPlistAdditions.plist -o /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest/Info.plist
+
+SwiftDriver FlowUITests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    builtin-SwiftDriver -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name FlowUITests -Onone @/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.SwiftFileList -DDEBUG -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios16.0-simulator -g -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -parse-as-library -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-generated-files.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-own-target-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-project-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/DerivedSources/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests-Swift.h -working-directory /Users/runner/work/flow-personal/flow-personal/e2e/ios -experimental-emit-module-separately -disable-cmo
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/SwiftShims-25GF3K3ZWSIY4T115Z2UEBZRL.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/ptrcheck-WAV18TPZUVHKV3LXIRAFLYN7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_Builtin_stdbool-BXY040X58V8IZOC6WDNJXHXCV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_Builtin_stddef-DWO58UINTQGF5NN6EL74ARD99.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/DeveloperToolsSupport-61KBSG06XH7JULTKC4JJAZYGU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_AvailabilityInternal-6DZPBQ1GDR5VQVTX2KC3CFZKH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_Builtin_float-DRI87QHPGHDIV0UGRIVM1OVSM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/ptrauth-99KW7CKVZXSQOHY38O3KXSSTT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_SwiftConcurrencyShims-4KKVRAVQYQHYK78482W4R7Y0E.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_Builtin_stdarg-20TTVJBLLUY68CTJF1YJ48AZH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_DarwinFoundation1-ANGWZ3QPJMCIIRYDIFF6F0A2Q.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_DarwinFoundation2-30EAKIEMLPFIAZ2LNB2G4ILWF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_Builtin_limits-AV62CHGU5T6PIMK4ZV6R4N1WH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/sys_types-3WFJB1QNQT9HFLHJI0FG7PKCY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_Builtin_tgmath-BJVZJINKJNFRZCMY9V2E2E98U.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_Builtin_stdint-A50XLKTB75Q7HJSX20NLCDUCC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_DarwinFoundation3-6DD217POB8BARVOV9UQ89H754.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_Builtin_stdatomic-8PHN86WU604AYPILVOIQTNR65.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_Builtin_intrinsics-4KGL842L7V5UUL5DB22ZU9HDA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/_Builtin_inttypes-73EZH83H58MM24JFLUTCF3XBR.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Darwin-APF3C2ZN9FXR10PA1SRA3PO98.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/simd-8GVFQ6R6BWGAURRZG38Y8OE1A.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/MachO-EJV0RP6V75PXZFNOFMV7VU8RV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/ObjectiveC-B802B6QK4BJJ63CGILBWI02OB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Spatial-C7MHDB01YPJTHLBLLIQ7CMENC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/os_object-AF02TD8G4ZEZ3GXQY1PH0FSNT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/os_workgroup-73NYE0NKG4RHX1UTM23RBIAWC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Dispatch-3KN2919J4WK06BTC8UFCB42FN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/CoreFoundation-8O1NNKID9BZPZI1HHDYA9QSN8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/XPC-55NK3COZI48F3N2K2V8KFWCC1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/os-7HEU2P5Q9W31LMJ19ZXYYVXSS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/CFNetwork-2GF6GF914KIFQ38MZKXVA3J7I.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Security-95EHSFZOAPJ358UFK25YA3AQD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/CoreGraphics-BLKTZREZS9TJL5Y3Y0V3MUFRO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Foundation-1PTEE9RGH68MBUWZNWKWC193Z.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/ImageIO-1E2X9DD074CC95S3HN9D1IL5U.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/CoreText-4EBQHS853T98K6ZTQTFX16U9I.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Accessibility-6RYZQOEO1N4UXHKDPKMT1D45A.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/DataDetection-6SYUEZOG1HRAXQ176ZCACSYXQ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/UIUtilities-DXFEK0IECSX8PAMNU2S9G0GGX.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/UserNotifications-7P7MEL69A4HM1XOO31HBWLEPC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Symbols-9GQ0YDSHLIVN04OWAYR6HDOHL.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/UniformTypeIdentifiers-47LTBOG29G6NM2EM2NGT5R1T6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/IOSurface-97KA04QGQHV850AXUA05LMB58.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/FileProvider-EV22JPVA1HLL2AQ1VKDPT5ACG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/CoreTransferable-ATYR50YZ8UXEMVZ0C414V2ATZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/OpenGLES-4NKEV3L6CLUARBBYKZS70K8V.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/OSLog-JELT6ZLAXSAQA917ROMIQAQD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Metal-CLJRFHE5G9CUUKBMXC13CSYDO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/CoreVideo-4QFECY7SPZQ1AQJAIUXCZ4GFZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/CoreImage-2XOWYSEH6N8WXT2PHC5R1THSB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/QuartzCore-66AHQ13MM6PSTBWUZAIY7XCW9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/SwiftUICore-4XCD93VCTZTA0381JBAMF03NF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/UIKit-CVDQ4ZFZ3C09E3QHZA1IQWWUB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCUIAutomation-2Q0KJO8O76O5DE5HMPKXRQBJK.pcm
+
+SwiftExplicitDependencyCompileModuleFromInterface arm64 /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCUIAutomation-2NLJBBRF0JZ46.swiftmodule
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCTest-421AJX6UK0BKB72ZM7L3NM21N.pcm
+
+SwiftExplicitDependencyCompileModuleFromInterface arm64 /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCTest-1I83MGBWU54N1.swiftmodule
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ FlowUITests (in target 'FlowUITests' from project 'FlowUITests')
+
+SwiftCompile normal arm64 /Users/runner/work/flow-personal/flow-personal/e2e/ios/Tests/FlowGestureTests.swift (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    
+
+SwiftCompile normal arm64 Compiling\ FlowGestureTests.swift /Users/runner/work/flow-personal/flow-personal/e2e/ios/Tests/FlowGestureTests.swift (in target 'FlowUITests' from project 'FlowUITests')
+SwiftCompile normal arm64 /Users/runner/work/flow-personal/flow-personal/e2e/ios/Tests/FlowGestureTests.swift (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for FlowUITests (in target 'FlowUITests' from project 'FlowUITests')
+
+SwiftDriver\ Compilation\ Requirements FlowUITests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name FlowUITests -Onone @/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.SwiftFileList -DDEBUG -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios16.0-simulator -g -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -parse-as-library -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-generated-files.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-own-target-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-project-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/DerivedSources/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests-Swift.h -working-directory /Users/runner/work/flow-personal/flow-personal/e2e/ios -experimental-emit-module-separately -disable-cmo
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests.swiftmodule/arm64-apple-ios-simulator.swiftmodule /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.swiftmodule (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.swiftmodule /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests.swiftmodule/arm64-apple-ios-simulator.swiftmodule
+
+SwiftMergeGeneratedHeaders /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/DerivedSources/FlowUITests-Swift.h /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests-Swift.h (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests-Swift.h -o /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/DerivedSources/FlowUITests-Swift.h
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests.swiftmodule/arm64-apple-ios-simulator.swiftdoc /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.swiftdoc (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.swiftdoc /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests.swiftmodule/arm64-apple-ios-simulator.swiftdoc
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests.swiftmodule/arm64-apple-ios-simulator.abi.json /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.abi.json (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.abi.json /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.swiftsourceinfo (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.swiftsourceinfo /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+SwiftDriverJobDiscovery normal arm64 Compiling FlowGestureTests.swift (in target 'FlowUITests' from project 'FlowUITests')
+
+SwiftDriver\ Compilation FlowUITests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    builtin-Swift-Compilation -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name FlowUITests -Onone @/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.SwiftFileList -DDEBUG -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios16.0-simulator -g -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -parse-as-library -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-generated-files.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-own-target-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests-project-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/DerivedSources/arm64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests-Swift.h -working-directory /Users/runner/work/flow-personal/flow-personal/e2e/ios -experimental-emit-module-separately -disable-cmo
+
+Ld /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest/FlowUITests normal (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios16.0-simulator -bundle -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator -L/Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator -iframework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -iframework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -filelist /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @loader_path/Frameworks -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.swiftmodule @/Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests-linker-args.resp -Xlinker -needed_framework -Xlinker XCTest -framework XCTest -Xlinker -needed-lXCTestSwiftSupport -lXCTestSwiftSupport -o /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest/FlowUITests
+
+ExtractAppIntentsMetadata (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sfE3hg/Metal.xctoolchain --module-name FlowUITests --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 16.0 --bundle-identifier com.mcoceanflow.FlowUITests --output /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest --target-triple arm64-apple-ios16.0-simulator --binary-file /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest/FlowUITests --dependency-file /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests_dependency_info.dat --stringsdata-file /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.SwiftFileList --metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests.DependencyMetadataFileList --static-metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/Objects-normal/arm64/FlowUITests.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-12 10:44:44.515 appintentsmetadataprocessor[53622:142910] Starting appintentsmetadataprocessor export
+2026-12-12 10:44:44.526 appintentsmetadataprocessor[53622:142910] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+
+CopySwiftLibs /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest/FlowUITests --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest/Frameworks --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest/PlugIns --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest/SystemExtensions --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest/Extensions --platform iphonesimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sfE3hg/Metal.xctoolchain --toolchain /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+AppIntentsSSUTraining (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest/Info.plist --temp-dir-path /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/ssu --bundle-id com.mcoceanflow.FlowUITests --product-path /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest --extracted-metadata-path /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest/Metadata.appintents --metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Intermediates.noindex/FlowUITests.build/Debug-iphonesimulator/FlowUITests.build/FlowUITests.DependencyMetadataFileList --source-file /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest/Info.plist --archive-ssu-assets
+2026-12-12 10:44:44.592 appintentsnltrainingprocessor[53623:142912] Parsing options for appintentsnltrainingprocessor
+2026-12-12 10:44:44.593 appintentsnltrainingprocessor[53623:142912] Starting AppIntents SSU YAML Generation
+2026-12-12 10:44:44.597 appintentsnltrainingprocessor[53623:142912] No AppShortcuts found - Skipping.
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PkgInfo /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/PkgInfo (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/PkgInfo /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app
+
+CopyPlistFile /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/Info.plist /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/Info.plist (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    builtin-copyPlist --validate --convert xml1 --macro-expansion WRAPPEDPRODUCTNAME FlowUITests-Runner --macro-expansion WRAPPEDPRODUCTBUNDLEIDENTIFIER com.mcoceanflow.FlowUITests.xctrunner --macro-expansion TESTPRODUCTNAME FlowUITests --macro-expansion TESTPRODUCTBUNDLEIDENTIFIER com.mcoceanflow.FlowUITests --copy-value UIDeviceFamily /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest/Info.plist --outdir /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app -- /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/Info.plist
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/Frameworks/libXCTestSwiftSupport.dylib /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/Frameworks
+
+MkDir /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    /bin/mkdir -p /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app
+
+CopyAndPreserveArchs /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/FlowUITests-Runner (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/XCTRunner -output /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/FlowUITests-Runner -extract arm64
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/Frameworks/XCUnit.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCUnit.framework (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCUnit.framework /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/Frameworks
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/Frameworks/XCUIAutomation.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/Frameworks
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/Frameworks/XCTestSupport.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestSupport.framework (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestSupport.framework /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/Frameworks
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/Frameworks/XCTestCore.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestCore.framework (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestCore.framework /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/Frameworks
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/Frameworks/XCTest.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCTest.framework (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCTest.framework /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/Frameworks
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/Frameworks/XCTAutomationSupport.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTAutomationSupport.framework (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTAutomationSupport.framework /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/Frameworks
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/Frameworks/Testing.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/Frameworks
+
+RegisterExecutionPolicyException /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    builtin-RegisterExecutionPolicyException /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest
+
+Touch /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest (in target 'FlowUITests' from project 'FlowUITests')
+    cd /Users/runner/work/flow-personal/flow-personal/e2e/ios
+    /usr/bin/touch -c /Users/runner/Library/Developer/Xcode/DerivedData/FlowUITests-efayqelnakahiabzfotlfpoyqbpb/Build/Products/Debug-iphonesimulator/FlowUITests-Runner.app/PlugIns/FlowUITests.xctest
+
+2026-12-12 10:45:02.083336+0000 FlowUITests-Runner[53862:143924] [Default] Running tests...
+2026-12-12 10:45:02.264876+0000 FlowUITests-Runner[53862:144660] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-12 10:45:02.312270+0000 FlowUITests-Runner[53862:144665] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+objc[53862]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x109b10310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x108ea0398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-12 10:45:12.593.
+Test Suite 'FlowUITests.xctest' started at 2026-12-12 10:45:12.595.
+Test Suite 'FlowGestureTests' started at 2026-12-12 10:45:12.596.
+Test Case '-[FlowUITests.FlowGestureTests test1_DragTaskOnDayList]' started (Iteration 1 of 2).
+    t =     0.00s Start Test at 2026-12-12 10:45:12.600
+    t =     0.91s Set Up
+    t =     0.91s     Open com.mcoceanflow.flow-personal
+    t =     0.91s         Launch com.mcoceanflow.flow-personal
+    t =    10.12s             Setting up automation session
+    t =    11.75s             Wait for com.mcoceanflow.flow-personal to idle
+    t =    13.58s     Checking existence of `TextField (First Match)`
+    t =    13.82s     Checking existence of `TextField (First Match)`
+    t =    13.92s     Tap TextField (First Match)
+    t =    13.92s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    13.94s         Find the TextField (First Match)
+    t =    13.98s         Check for interrupting elements affecting "Email" TextField
+    t =    14.07s         Synthesize event
+    t =    14.55s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    17.09s     Find the "Email" TextField
+    t =    17.85s     Type 'tester' into "Email" TextField
+    t =    17.85s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    17.91s         Find the "Email" TextField
+    t =    18.32s         Check for interrupting elements affecting "Email" TextField
+    t =    18.52s         Synthesize event
+    t =    19.52s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    19.74s     Type '@examp' into "Email" TextField
+    t =    19.74s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    19.75s         Find the "Email" TextField
+    t =    20.01s         Check for interrupting elements affecting "Email" TextField
+    t =    20.09s         Synthesize event
+    t =    20.39s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    20.55s     Type 'le.com' into "Email" TextField
+    t =    20.55s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    20.56s         Find the "Email" TextField
+    t =    20.69s         Check for interrupting elements affecting "Email" TextField
+    t =    20.76s         Synthesize event
+    t =    21.09s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    21.25s     Find the "Email" TextField
+    t =    21.35s     Tap "Email" TextField
+    t =    21.35s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    21.35s         Find the "Email" TextField
+    t =    21.48s         Check for interrupting elements affecting "Email" TextField
+    t =    21.53s         Synthesize event
+    t =    21.88s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    21.91s     Find the "Email" TextField
+    t =    22.39s     Find the "Email" TextField
+    t =    22.67s     Type '' into "Email" TextField
+    t =    22.67s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    22.74s         Find the "Email" TextField
+    t =    23.00s         Check for interrupting elements affecting "Email" TextField
+    t =    23.09s         Synthesize event
+    t =    23.67s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    24.05s     Type 'tester' into "Email" TextField
+    t =    24.06s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    24.09s         Find the "Email" TextField
+    t =    24.31s         Check for interrupting elements affecting "Email" TextField
+    t =    24.39s         Synthesize event
+    t =    24.70s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    24.91s     Type '@examp' into "Email" TextField
+    t =    24.91s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    24.93s         Find the "Email" TextField
+    t =    25.03s         Check for interrupting elements affecting "Email" TextField
+    t =    25.10s         Synthesize event
+    t =    25.40s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    25.59s     Type 'le.com' into "Email" TextField
+    t =    25.60s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    25.61s         Find the "Email" TextField
+    t =    25.76s         Check for interrupting elements affecting "Email" TextField
+    t =    26.08s         Synthesize event
+    t =    26.40s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    26.57s     Find the "Email" TextField
+    t =    26.64s     Tap SecureTextField (First Match)
+    t =    26.64s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    26.65s         Find the SecureTextField (First Match)
+    t =    26.76s         Check for interrupting elements affecting "Password" SecureTextField
+    t =    26.80s         Synthesize event
+    t =    27.37s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    27.78s     Find the "Password" SecureTextField
+    t =    28.02s     Type '<redacted>' into "Password" SecureTextField
+    t =    28.02s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    28.07s         Find the "Password" SecureTextField
+    t =    28.25s         Check for interrupting elements affecting "Password" SecureTextField
+    t =    28.53s         Synthesize event
+    t =    28.86s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    29.03s     Type '<redacted>' into "Password" SecureTextField
+    t =    29.03s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    29.04s         Find the "Password" SecureTextField
+    t =    29.10s         Check for interrupting elements affecting "Password" SecureTextField
+    t =    29.18s         Synthesize event
+    t =    29.57s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    29.73s     Type '<redacted>' into "Password" SecureTextField
+    t =    29.75s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    29.82s         Find the "Password" SecureTextField
+    t =    29.99s         Check for interrupting elements affecting "Password" SecureTextField
+    t =    30.09s         Synthesize event
+    t =    30.39s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    30.56s     Type '<redacted>' into "Password" SecureTextField
+    t =    30.56s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    30.56s         Find the "Password" SecureTextField
+    t =    30.65s         Check for interrupting elements affecting "Password" SecureTextField
+    t =    30.68s         Synthesize event
+    t =    30.98s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    31.15s     Type '<redacted>' into "Password" SecureTextField
+    t =    31.15s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    31.16s         Find the "Password" SecureTextField
+    t =    31.22s         Check for interrupting elements affecting "Password" SecureTextField
+    t =    31.26s         Synthesize event
+    t =    31.58s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    31.78s     Type '<redacted>' into "Password" SecureTextField
+    t =    31.78s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    31.82s         Find the "Password" SecureTextField
+    t =    32.02s         Check for interrupting elements affecting "Password" SecureTextField
+    t =    32.10s         Synthesize event
+    t =    32.42s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    32.64s     Type '<redacted>' into "Password" SecureTextField
+    t =    32.64s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    32.69s         Find the "Password" SecureTextField
+    t =    32.86s         Check for interrupting elements affecting "Password" SecureTextField
+    t =    32.96s         Synthesize event
+    t =    33.23s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    33.43s     Waiting 3.0s for Any (First Match) to exist
+    t =    34.52s         Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    34.52s             Checking existence of `Any (First Match)`
+    t =    34.62s     Find the Any (First Match)
+    t =    34.75s     Tap "Sign in" Other
+    t =    34.75s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    34.75s         Find the "Sign in" Other
+    t =    34.94s         Check for interrupting elements affecting "Sign in" Other
+    t =    35.18s         Synthesize event
+    t =    35.49s         Wait for com.mcoceanflow.flow-personal to idle
+    t =    35.52s     Checking existence of `"Email" TextField`
+    t =    35.61s     Checking existence of `Any (First Match)`
+    t =    36.19s     Checking existence of `"Email" TextField`
+    t =    36.26s     Checking existence of `Any (First Match)`
+    t =    36.85s     Checking existence of `"Email" TextField`
+    t =    37.26s     Checking existence of `"Email" TextField`
+    t =    37.56s     Waiting 60.0s for Any (First Match) to exist
+    t =    38.64s         Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    38.64s             Checking existence of `Any (First Match)`
+    t =    38.84s     Waiting 20.0s for Any (First Match) to exist
+    t =    39.91s         Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    39.92s             Checking existence of `Any (First Match)`
+    t =    40.09s     Find the Any (First Match)
+    t =    40.50s     Find the "Complete "Alpha", Alpha" Other
+    t =    40.89s     Find the "Complete "Alpha", Alpha" Other
+    t =    41.30s     Find the "Complete "Alpha", Alpha" Other
+    t =    46.81s Added attachment named '1a-day-list'
+    t =    46.81s Press Any (First Match)[0.30, 0.50] for 0.8 seconds, then drag to Any (First Match)[0.30, 0.90] with velocity of 250.00 pixels per second, and then hold for 0.4 seconds 
+    t =    46.81s     Wait for com.mcoceanflow.flow-personal to idle
+    t =    46.82s     Find the Any (First Match)
+    t =    46.94s     Check for interrupting elements affecting "Complete "Alpha", Alpha" Other
+    t =    47.09s     Synthesize event
+    t =    47.09s         Find the "Complete "Alpha", Alpha" Other
+    t =    47.22s         Find the "Complete "Alpha", Alpha" Other
+    t =    47.31s         Find the Any (First Match)
+    t =    47.50s         Find the "Complete "Charlie", Charlie" Other
+    t =    47.69s         Find the "Complete "Alpha", Alpha" Other
+    t =    49.86s     Wait for com.mcoceanflow.flow-personal to idle
+    t =    51.08s Added attachment named '1b-after-dragging-alpha'
+    t =    51.09s Find the Any (First Match)
+    t =    51.45s Find the Any (First Match)
+    t =    51.57s Tear Down
+Test Case '-[FlowUITests.FlowGestureTests test1_DragTaskOnDayList]' passed (52.125 seconds).
+Test Case '-[FlowUITests.FlowGestureTests test2_DragStepOnDayList]' started (Iteration 1 of 2).
+    t =     0.00s Start Test at 2026-12-12 10:46:04.728
+    t =     0.07s Set Up
+    t =     0.07s     Open com.mcoceanflow.flow-personal
+    t =     0.07s         Launch com.mcoceanflow.flow-personal
+    t =     0.07s             Terminate com.mcoceanflow.flow-personal:54661
+    t =     5.09s             Setting up automation session
+    t =    10.96s             Wait for com.mcoceanflow.flow-personal to idle
+    t =    12.37s     Checking existence of `TextField (First Match)`
+    t =    12.47s     Checking existence of `Any (First Match)`
+    t =    12.78s     Checking existence of `TextField (First Match)`
+    t =    12.82s     Checking existence of `Any (First Match)`
+    t =    13.13s     Checking existence of `TextField (First Match)`
+    t =    13.31s     Checking existence of `Any (First Match)`
+    t =    13.44s     Checking existence of `TextField (First Match)`
+    t =    13.56s     Waiting 20.0s for Any (First Match) to exist
+    t =    14.60s         Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    14.60s             Checking existence of `Any (First Match)`
+    t =    14.76s     Find the Any (First Match)
+    t =    15.15s     Find the "Complete "Alpha", Alpha" Other
+    t =    15.54s     Find the "Complete "Alpha", Alpha" Other
+    t =    15.90s     Find the "Complete "Alpha", Alpha" Other
+    t =    21.06s Tap Any (First Match)
+    t =    21.06s     Wait for com.mcoceanflow.flow-personal to idle
+    t =    21.07s     Find the Any (First Match)
+    t =    21.17s     Check for interrupting elements affecting "Practice guitar: 0% done. Show steps, Practice guitar, ↻ 0 of 5 this week, ⌃" Other
+    t =    21.31s     Synthesize event
+    t =    21.63s     Wait for com.mcoceanflow.flow-personal to idle
+    t =    21.63s Waiting 5.0s for Any (First Match) to exist
+    t =    22.68s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    22.68s         Checking existence of `Any (First Match)`
+    t =    22.89s Added attachment named '2a-steps-open'
+    t =    22.89s Press Any (First Match)[0.30, 0.50] for 0.8 seconds, then drag to Any (First Match)[0.30, 0.90] with velocity of 250.00 pixels per second, and then hold for 0.4 seconds 
+    t =    22.89s     Wait for com.mcoceanflow.flow-personal to idle
+    t =    22.89s     Find the Any (First Match)
+    t =    22.98s     Check for interrupting elements affecting "Complete "Scales", Scales" Other
+    t =    23.08s     Synthesize event
+    t =    23.08s         Find the "Complete "Scales", Scales" Other
+    t =    23.21s         Find the "Complete "Scales", Scales" Other
+    t =    23.31s         Find the Any (First Match)
+    t =    23.41s         Find the "Complete "Warm-up", Warm-up" Other
+    t =    23.52s         Find the "Complete "Scales", Scales" Other
+    t =    25.46s     Wait for com.mcoceanflow.flow-personal to idle
+    t =    26.67s Added attachment named '2b-after-dragging-step'
+    t =    26.67s Find the Any (First Match)
+    t =    26.77s Find the Any (First Match)
+    t =    26.92s Tap Any (First Match)
+    t =    26.92s     Wait for com.mcoceanflow.flow-personal to idle
+    t =    26.92s     Find the Any (First Match)
+    t =    27.02s     Check for interrupting elements affecting "Practice guitar: 0% done. Show steps, Practice guitar, ↻ 0 of 5 this week, ⌃" Other
+    t =    27.18s     Synthesize event
+    t =    27.48s     Wait for com.mcoceanflow.flow-personal to idle
+    t =    27.49s Tear Down
+Test Case '-[FlowUITests.FlowGestureTests test2_DragStepOnDayList]' passed (27.746 seconds).
+Test Case '-[FlowUITests.FlowGestureTests test3_DragStepOnTaskSheet]' started (Iteration 1 of 2).
+    t =     0.00s Start Test at 2026-12-12 10:46:32.474
+    t =     0.05s Set Up
+    t =     0.05s     Open com.mcoceanflow.flow-personal
+    t =     0.05s         Launch com.mcoceanflow.flow-personal
+    t =     0.05s             Terminate com.mcoceanflow.flow-personal:55366
+    t =     1.79s             Setting up automation session
+    t =     3.66s             Wait for com.mcoceanflow.flow-personal to idle
+    t =     5.10s     Checking existence of `TextField (First Match)`
+    t =     5.19s     Checking existence of `Any (First Match)`
+    t =     5.29s     Checking existence of `TextField (First Match)`
+    t =     5.41s     Waiting 20.0s for Any (First Match) to exist
+    t =     6.44s         Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =     6.44s             Checking existence of `Any (First Match)`
+    t =     6.69s     Find the Any (First Match)
+    t =     7.10s     Find the "Complete "Alpha", Alpha" Other
+    t =     7.60s     Find the "Complete "Alpha", Alpha" Other
+    t =     8.02s     Find the "Complete "Alpha", Alpha" Other
+    t =    13.28s Tap Any (First Match)
+    t =    13.28s     Wait for com.mcoceanflow.flow-personal to idle
+    t =    13.29s     Find the Any (First Match)
+    t =    13.43s     Check for interrupting elements affecting "Practice guitar: 0% done. Show steps, Practice guitar, ↻ 0 of 5 this week, ⌃" Other
+    t =    13.64s     Synthesize event
+    t =    13.96s     Wait for com.mcoceanflow.flow-personal to idle
+    t =    13.97s Tap Any (First Match)
+    t =    13.97s     Wait for com.mcoceanflow.flow-personal to idle
+    t =    13.97s     Find the Any (First Match)
+    t =    14.07s     Check for interrupting elements affecting "Edit task & steps" Other
+    t =    14.18s     Synthesize event
+    t =    14.49s     Wait for com.mcoceanflow.flow-personal to idle
+    t =    15.00s Waiting 5.0s for Any (Element at index 0) to exist
+    t =    16.00s     Checking `Expect predicate `existsNoRetry == 1` for object Any (Element at index 0)`
+    t =    16.01s         Checking existence of `Any (Element at index 0)`
+    t =    16.64s Added attachment named '3a-task-sheet'
+    t =    16.65s Get number of matches for: Elements matching predicate 'label BEGINSWITH "Remove"'
+    t =    16.84s Find the Any (Element at index 0)
+    t =    17.00s Find the "Remove "Equinox"" Other
+    t =    17.18s Find the Application 'com.mcoceanflow.flow-personal'
+    t =    17.33s Find the "Remove "Equinox"" Other
+    t =    17.50s Find the Application 'com.mcoceanflow.flow-personal'
+    t =    17.63s Find the Any (Element at index 2)
+    t =    17.80s Press Application 'com.mcoceanflow.flow-personal'[0.00, 0.00] -> (160.8, 374.5) for 0.8 seconds, then drag to Application 'com.mcoceanflow.flow-personal'[0.00, 0.00] -> (160.8, 473.2) with velocity of 250.00 pixels per second, and then hold for 0.4 seconds 
+    t =    17.80s     Wait for com.mcoceanflow.flow-personal to idle
+    t =    17.80s     Find the Application 'com.mcoceanflow.flow-personal'
+    t =    17.92s     Check for interrupting elements affecting "Flow" Application
+    t =    18.08s     Synthesize event
+    t =    18.08s         Find the Application 'com.mcoceanflow.flow-personal'
+    t =    18.23s         Find the Application 'com.mcoceanflow.flow-personal'
+    t =    18.35s         Find the Application 'com.mcoceanflow.flow-personal'
+    t =    18.48s         Find the Application 'com.mcoceanflow.flow-personal'
+    t =    18.74s         Find the Application 'com.mcoceanflow.flow-personal'
+    t =    20.69s     Wait for com.mcoceanflow.flow-personal to idle
+    t =    21.90s Added attachment named '3b-after-dragging-step-on-sheet'
+    t =    21.90s Checking existence of `Any (First Match)`
+    t =    21.93s Find the Any (First Match)
+    t =    22.02s Find the Any (Element at index 0)
+    t =    22.19s Tear Down
+Test Case '-[FlowUITests.FlowGestureTests test3_DragStepOnTaskSheet]' passed (22.456 seconds).
+Test Case '-[FlowUITests.FlowGestureTests test4_AutoScrollAtEdge]' started (Iteration 1 of 2).
+    t =     0.00s Start Test at 2026-12-12 10:46:54.932
+    t =     0.05s Set Up
+    t =     0.05s     Open com.mcoceanflow.flow-personal
+    t =     0.05s         Launch com.mcoceanflow.flow-personal
+    t =     0.05s             Terminate com.mcoceanflow.flow-personal:56511
+    t =     1.96s             Setting up automation session
+    t =     3.08s             Wait for com.mcoceanflow.flow-personal to idle
+    t =     4.51s     Checking existence of `TextField (First Match)`
+    t =     4.72s     Checking existence of `Any (First Match)`
+    t =     4.85s     Checking existence of `TextField (First Match)`
+    t =     4.99s     Waiting 20.0s for Any (First Match) to exist
+    t =     6.04s         Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =     6.04s             Checking existence of `Any (First Match)`
+    t =     6.16s     Find the Any (First Match)
+    t =     6.55s     Find the "Complete "Alpha", Alpha" Other
+    t =     6.92s     Find the "Complete "Alpha", Alpha" Other
+    t =     7.28s     Find the "Complete "Alpha", Alpha" Other
+    t =    12.42s Checking existence of `ScrollView (First Match)`
+    t =    12.60s Find the Any (First Match)
+    t =    13.05s Find the "Complete "Delta", Delta" Other
+    t =    13.47s Find the "Complete "Delta", Delta" Other
+    t =    13.84s Find the "Complete "Delta", Delta" Other
+    t =    14.22s Added attachment named '4a-before-auto-scroll'
+    t =    14.22s Find the ScrollView (First Match)
+    t =    14.35s Find the ScrollView at {{0.0, 130.0}, {402.0, 594.7}}
+    t =    14.47s Find the Any (First Match)
+    t =    14.58s Find the ScrollView at {{0.0, 130.0}, {402.0, 594.7}}
+    t =    14.74s Find the "Complete "Delta", Delta" Other
+List (0.0, 130.0, 402.0, 594.6666666666666), Delta at 379.0, Filler 06 at 784.0, finger to 694.6666666666666
+    t =    14.85s Press "Complete "Delta", Delta" Other[0.30, 0.50] for 0.8 seconds, then drag to Application 'com.mcoceanflow.flow-personal'[0.00, 0.00] -> (201.0, 694.7) with velocity of 250.00 pixels per second, and then hold for 3.0 seconds 
+    t =    14.85s     Wait for com.mcoceanflow.flow-personal to idle
+    t =    14.86s     Find the "Complete "Delta", Delta" Other
+    t =    14.99s     Check for interrupting elements affecting "Complete "Delta", Delta" Other
+    t =    15.11s     Synthesize event
+    t =    15.11s         Find the "Complete "Delta", Delta" Other
+    t =    15.23s         Find the "Complete "Delta", Delta" Other
+    t =    15.35s         Find the Application 'com.mcoceanflow.flow-personal'
+    t =    15.39s         Find the Application 'com.mcoceanflow.flow-personal'
+    t =    15.45s         Find the "Complete "Delta", Delta" Other
+    t =    20.82s     Wait for com.mcoceanflow.flow-personal to idle
+    t =    22.00s Added attachment named '4b-after-auto-scroll'
+    t =    22.00s Find the "Complete "Filler 06", Filler 06" Other
+    t =    22.15s Find the "Complete "Delta", Delta" Other
+    t =    22.31s Find the "Complete "Filler 06", Filler 06" Other
+    t =    22.45s Tear Down
+Test Case '-[FlowUITests.FlowGestureTests test4_AutoScrollAtEdge]' passed (22.747 seconds).
+Test Suite 'FlowGestureTests' passed at 2026-12-12 10:47:17.679.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 125.076 (125.083) seconds
+Test Suite 'FlowUITests.xctest' passed at 2026-12-12 10:47:17.680.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 125.076 (125.085) seconds
+Test Suite 'All tests' passed at 2026-12-12 10:47:17.680.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 125.076 (125.087) seconds
+2026-12-12 10:47:18.981 xcodebuild[51428:137860] [MT] IDETestOperationsObserverDebug: 154.202 elapsed -- Testing started completed.
+2026-12-12 10:47:18.982 xcodebuild[51428:137860] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-12 10:47:18.982 xcodebuild[51428:137860] [MT] IDETestOperationsObserverDebug: 154.202 sec, +154.202 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/flow-personal/flow-personal/artifacts/results.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started
