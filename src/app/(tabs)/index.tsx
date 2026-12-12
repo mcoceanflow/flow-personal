@@ -228,16 +228,6 @@ function DayScreen() {
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: theme.background }]}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.topBar}>
-          <View style={styles.topActions}>
-            {!flow && !isToday ? (
-              <Pressable onPress={() => setOffset(0)} hitSlop={12} accessibilityLabel="Back to today">
-                <Text style={{ color: theme.accent, fontSize: 16 }}>Today</Text>
-              </Pressable>
-            ) : (
-              <View />
-            )}
-          </View>
-
           <View style={styles.titleRow}>
             <Pressable
               onPress={toggleFlow}
@@ -262,6 +252,16 @@ function DayScreen() {
             </Pressable>
             {!flow && (
               <View style={styles.arrows}>
+                {!isToday && (
+                  <Pressable
+                    onPress={() => setOffset(0)}
+                    hitSlop={10}
+                    style={styles.todayBtn}
+                    accessibilityLabel="Back to today"
+                  >
+                    <Text style={{ color: theme.accent, fontSize: 16 }}>Today</Text>
+                  </Pressable>
+                )}
                 <Pressable
                   onPress={() => step(-1)}
                   hitSlop={10}
@@ -443,12 +443,12 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center' },
   topBar: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xs },
-  topActions: { flexDirection: 'row', justifyContent: 'space-between', minHeight: 22 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.xs },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start' },
   titleWrap: { flex: 1 },
-  title: { fontSize: 34, fontWeight: '700', letterSpacing: 0.3 },
+  title: { fontSize: 30, fontWeight: '700', letterSpacing: 0.3 },
   subtitle: { fontSize: 15, marginTop: 2 },
-  arrows: { flexDirection: 'row', gap: spacing.xs },
+  arrows: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  todayBtn: { paddingHorizontal: spacing.xs },
   arrow: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   arrowText: { fontSize: 34, lineHeight: 38, fontWeight: '300' },
   listContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
