@@ -81,7 +81,7 @@ event_exceptions = [
 ]
 session = dict(access_token='x', refresh_token='y', token_type='bearer', expires_in=3600,
                expires_at=int(now.timestamp()) + 86400,
-               user=dict(id=uid, email='kevin@example.com', aud='authenticated', role='authenticated'))
+               user=dict(id=uid, email='owner@example.com', aud='authenticated', role='authenticated'))
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome')
