@@ -341,6 +341,11 @@ await check('adds a recommendation, two from one person and one from another, th
     must(
       await supabase.from('recommendation_mentions').insert([
         { recommendation_id: rec.id, person_id: sam.id, recommended_on: '2026-11-02' },
+      ]),
+    );
+    // Separate insert: in one batch, a column given on any row is sent as null for the rest, skipping the default.
+    must(
+      await supabase.from('recommendation_mentions').insert([
         { recommendation_id: rec.id, person_id: sam.id },
         { recommendation_id: rec.id, person_id: alex.id },
       ]),
